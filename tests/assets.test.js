@@ -1,0 +1,19 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+function shell() {
+  const m = read('sw.js').match(/const SHELL = (\[[\s\S]*?\]);/);
+  return new Set(JSON.parse(m[1].replace(/'/g, '"')));
+}
+
+test('sw SHELL lists every local script and clip', () => {
+  const s = shell();
+  const scripts = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(u => !/^https?:/.test(u));
+  assert.ok(scripts.includes('logic.js'), 'index.html loads logic.js');
+  for (const f of scripts) assert.ok(s.has('./' + f), 'SHELL missing ' + f);
+  for (const f of Object.values(JSON.parse(read('audio/voice.json')))) assert.ok(s.has('./audio/' + f), 'SHELL missing ' + f);
+});

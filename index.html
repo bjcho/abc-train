@@ -36,8 +36,8 @@ body{height:100%; background:var(--bg); color:var(--ink); overflow:hidden; overs
 button{font:inherit; color:inherit; cursor:pointer; border:none; padding:0; background:none}
 button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 #vp{position:relative; height:100%; width:100%; overflow:hidden; background:var(--bg)}
-#stage{position:absolute; left:0; top:0; width:1600px; height:1000px; transform-origin:0 0; overflow:hidden; background:var(--bg)}
-#scene{position:absolute; inset:0}
+#stage{position:absolute; left:0; top:0; width:1600px; height:1000px; --ox:0px; --oy:0px; transform-origin:0 0; overflow:hidden; background:var(--bg)}
+#scene{position:absolute; left:var(--ox); top:var(--oy); width:1600px; height:1000px}
 .abs{position:absolute}
 .L{font-family:var(--font-letter); font-weight:800; line-height:1}
 .L > span, .cap{display:block; line-height:1; text-box:trim-both cap alphabetic}
@@ -55,20 +55,20 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 #dots i{width:24px; height:24px; border-radius:50%; background:var(--line); transition:transform .3s, background .3s}
 #dots i.on{background:var(--c); transform:scale(1.35)}
 #dots i.done{background:var(--c); opacity:.45}
-#badge{position:absolute; left:34px; top:846px; width:126px; height:126px; border-radius:30px; background:var(--panel);
+#badge{position:absolute; left:34px; bottom:28px; width:126px; height:126px; border-radius:30px; background:var(--panel);
   box-shadow:0 7px 0 var(--line); display:grid; place-items:center; font-size:96px; z-index:40; transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
 #badge.hide{transform:scale(0)}
 .hidden{display:none !important}
 
 /* train */
-.sky{position:absolute; inset:0; background:linear-gradient(var(--sky), var(--bg) 70%)}
+.sky{position:absolute; left:calc(-1 * var(--ox)); top:calc(-1 * var(--oy)); width:var(--sw); height:var(--sh); background:linear-gradient(var(--sky), var(--bg) 70%)}
 .cloud{position:absolute; width:220px; height:70px; border-radius:40px; background:var(--panel); opacity:.9; animation:drift 40s linear infinite}
 .cloud::before,.cloud::after{content:""; position:absolute; background:inherit; border-radius:50%}
 .cloud::before{width:100px; height:100px; left:40px; top:-50px}
 .cloud::after{width:80px; height:80px; left:110px; top:-34px}
 @keyframes drift{from{transform:translateX(0)} to{transform:translateX(-300px)}}
 .hill{position:absolute; border-radius:50%; background:var(--hill)}
-.scroller{position:absolute; left:0; top:150px; width:1600px; height:800px; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none}
+.scroller{position:absolute; left:calc(-1 * var(--ox)); top:150px; width:var(--sw); height:800px; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none}
 .scroller::-webkit-scrollbar{display:none}
 .track{position:relative; height:100%; display:flex; align-items:flex-end; width:max-content; padding:0 520px 60px 60px}
 .rail{position:absolute; left:0; right:0; bottom:38px; height:30px;
@@ -280,6 +280,7 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
     <button id="badge" class="L hide hidden" type="button" aria-label="글자 다시 듣기"><span></span></button>
   </div>
 </div>
+<script src="logic.js"></script>
 <script>
 (() => {
 'use strict';
@@ -451,13 +452,17 @@ function anim(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList
 const capHTML = l => `<span>${l}</span>`;
 
 let S = 1;
+let OX = 0, OY = 0, SW = 1600, SH = 1000;
+// the stage grows around the 1600x1000 play area so iPad mini shows no empty bands (logic.js)
 function fit() {
-  const W = vp.clientWidth, H = vp.clientHeight;
-  S = Math.min(W / 1600, H / 1000);
-  stage.style.transform = `translate(${(W - 1600 * S) / 2}px,${(H - 1000 * S) / 2}px) scale(${S})`;
+  const r = ABC.stageFor(vp.clientWidth, vp.clientHeight);
+  S = r.S; OX = r.ox; OY = r.oy; SW = r.w; SH = r.h;
+  stage.style.width = SW + 'px'; stage.style.height = SH + 'px';
+  Object.entries({ '--ox': OX, '--oy': OY, '--sw': SW, '--sh': SH }).forEach(([k, v]) => stage.style.setProperty(k, v + 'px'));
+  stage.style.transform = `translate(${r.x}px,${r.y}px) scale(${S})`;
 }
 addEventListener('resize', fit); fit();
-function pt(e) { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; }
+function pt(e) { const r = scene.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; }
 
 let epoch = 0;
 function later(fn, ms) { const e = epoch; setTimeout(() => { if (e === epoch) fn(); }, ms); }
@@ -795,7 +800,7 @@ function showTrain(focus) {
   const target = focus || nextL;
   requestAnimationFrame(() => {
     const car = [...tr.querySelectorAll('.car')][L.indexOf(target)];
-    sc.scrollLeft = Math.max(0, car.offsetLeft - 800 + 170);
+    sc.scrollLeft = Math.max(0, car.offsetLeft - SW / 2 + 170);
   });
 }
 
@@ -828,7 +833,7 @@ function finishLesson() {
   const idx = L.indexOf(cur.l);
   showTrain(L[Math.min(25, idx + 1)]);
 }
-function ground() { if (cur && THEME[cur.l]) return; const g = mk('div', 'abs'); at(g, 0, 905); g.style.cssText += 'width:1600px;height:95px;background:var(--hill)'; scene.append(g); return g; }
+function ground() { if (cur && THEME[cur.l]) return; const g = mk('div', 'abs'); at(g, -OX, 905); g.style.cssText += `width:${SW}px;height:${95 + OY}px;background:var(--hill)`; scene.append(g); return g; }
 function hearts(x, y, n = 5) {
   for (let i = 0; i < n; i++) {
     const h = mk('div', 'flower', '💗'); h.style.fontSize = (40 + rand(30)) + 'px';
@@ -1241,10 +1246,10 @@ const NOTE_SKIN = { A: 'apple', B: 'bubble', C: 'cookie', D: 'drum' };
 const CARRIER = { A: 'plane', B: 'balloon', C: 'car', D: 'duck' };
 function paintTheme(l) {
   const t = THEME[l]; if (!t) return;
-  const bg = mk('div', 'abs themebg'); bg.style.cssText += `left:0;top:0;width:1600px;height:1000px;background:linear-gradient(${t.sky[0]}, ${t.sky[1]} 75%)`;
+  const bg = mk('div', 'abs themebg'); bg.style.cssText += `left:${-OX}px;top:${-OY}px;width:${SW}px;height:${SH}px;background:linear-gradient(${t.sky[0]}, ${t.sky[1]} 75%)`;
   scene.append(bg);
-  const g = mk('div', 'abs themebg'); at(g, 0, 905);
-  g.style.cssText += `width:1600px;height:95px;background:${t.floor ? `repeating-conic-gradient(${t.ground} 0 25%, ${t.floor} 0 50%) 0 0/64px 64px` : t.ground}`;
+  const g = mk('div', 'abs themebg'); at(g, -OX, 905);
+  g.style.cssText += `width:${SW}px;height:${95 + OY}px;background:${t.floor ? `repeating-conic-gradient(${t.ground} 0 25%, ${t.floor} 0 50%) 0 0/64px 64px` : t.ground}`;
   if (t.grass) g.style.borderTop = `16px solid ${t.grass}`;
   scene.append(g);
   if (t.shelf) { const s = mk('div', 'abs themebg'); at(s, t.shelf[0], t.shelf[1]); s.style.cssText += `width:${t.shelf[2]}px;height:16px;border-radius:8px;background:#D9B48A`; scene.append(s); }

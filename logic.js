@@ -1,0 +1,20 @@
+// ABC 기차: pure game logic (no DOM). Loaded by index.html as window.ABC and by tests via require().
+(function (root) {
+  'use strict';
+  const PLAY_W = 1600, PLAY_H = 1000;      // every game is laid out in this box
+  const STAGE_MAX_W = 1760, STAGE_MAX_H = 1100; // background may grow this far to fill the screen
+
+  // Fit the stage to a W x H screen: the play box stays whole, the stage grows
+  // around it (up to the max) so iPads show no empty bands.
+  function stageFor(W, H) {
+    const a = W / H;
+    const w = a >= PLAY_W / PLAY_H ? Math.min(PLAY_H * a, STAGE_MAX_W) : PLAY_W;
+    const h = a >= PLAY_W / PLAY_H ? PLAY_H : Math.min(PLAY_W / a, STAGE_MAX_H);
+    const S = Math.min(W / w, H / h);
+    return { S, x: (W - w * S) / 2, y: (H - h * S) / 2, w, h, ox: (w - PLAY_W) / 2, oy: (h - PLAY_H) / 2 };
+  }
+
+  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ABC = Object.assign(root.ABC || {}, api);
+})(this);
