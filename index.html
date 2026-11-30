@@ -848,7 +848,7 @@ function meet(l, next) {
   const [c] = pal(l);
   const ani = mk('div', 'abs big-ani drop', critter(l)); at(ani, 1090, 520);
   scene.append(ani); later(sfx.boing, 350);
-  const w = letterSVG(l, 560, [{ cls: 'ink', color: c, w: 14 }]); at(w, 480, 190); scene.append(w);
+  const w = letterSVG(l, 680, [{ cls: 'ink', color: c, w: 14 }]); at(w, 400, 140); scene.append(w);
   const inks = [...w.querySelectorAll('.ink')];
   inks.forEach(p => { const n = p.getTotalLength(); p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = n; });
   // short hello: the child already knows the letter, so draw it all at once and move on
@@ -860,7 +860,7 @@ function meet(l, next) {
     later(() => {
       w.style.transition = 'transform .7s cubic-bezier(.5,0,.3,1), opacity .7s';
       w.style.transformOrigin = '0 0';
-      w.style.transform = `translate(${34 - 480 + 12}px,${846 - 190 + 10}px) scale(.19)`;
+      w.style.transform = `translate(${34 - 400 + 12}px,${1000 + OY - 154 - 140 + 10}px) scale(.156)`;
       ani.style.transition = 'transform .6s ease-in'; ani.style.transform = 'translateX(700px)';
       sfx.whoosh();
     }, t + 1150);
@@ -1025,7 +1025,7 @@ function stack(l, next) {
 /* 3. guided tracing */
 function trace(l, next) {
   const [c] = pal(l);
-  const SZ = 640, X0 = 480, Y0 = 190;
+  const SZ = 660, X0 = 470, Y0 = 150;
   const w = letterSVG(l, SZ, [
     { cls: 'base', color: '#E4EBF5', w: 16 },
     { cls: 'guide', color: '#FFFFFF', w: 2.2, dash: '3 4' },
@@ -1137,7 +1137,7 @@ function find(l, next) {
 /* shape puzzle: build the letter from its pieces */
 function puzzle(l, next) {
   const [c] = pal(l);
-  const SZ = 480, X0 = 190, Y0 = 250, k = SZ / 116, NS = 'http://www.w3.org/2000/svg';
+  const SZ = 660, X0 = 90, Y0 = 150, k = SZ / 116, NS = 'http://www.w3.org/2000/svg';
   const outline = letterSVG(l, SZ, [{ cls: 'shadow', color: '#DCE5F1', w: 20 }, { cls: 'guide', color: '#FFFFFF', w: 2.2, dash: '3 4' }]);
   at(outline, X0, Y0); outline.style.zIndex = 1; scene.append(outline);
   const tmp = document.createElementNS(NS, 'svg');
@@ -1165,8 +1165,8 @@ function puzzle(l, next) {
       const tx = X0 + (b.x - pad + 8) * k, ty = Y0 + (b.y - pad + 8) * k;
       el.dataset.tx = tx; el.dataset.ty = ty;
       const slot = order.indexOf(i);
-      const cx = 790 + (slot + .5) * 760 / n, cy = 560 + (slot % 2 ? 120 : -100) * (n > 2 ? 1 : .4);
-      at(el, Math.max(700, Math.min(1580 - pw, cx - pw / 2)), Math.max(150, Math.min(980 - ph, cy - ph / 2)));
+      const cx = 800 + (slot + .5) * 760 / n, cy = 560 + (slot % 2 ? 120 : -100) * (n > 2 ? 1 : .4);
+      at(el, Math.max(760, Math.min(1580 - pw, cx - pw / 2)), Math.max(150, Math.min(980 - ph, cy - ph / 2)));
       el.style.animationDelay = (.2 + slot * .12) + 's';
       scene.append(el);
       draggable(el, (mx, my, node) => {
@@ -1255,7 +1255,8 @@ function paintTheme(l) {
   if (t.grass) g.style.borderTop = `16px solid ${t.grass}`;
   scene.append(g);
   if (t.shelf) { const s = mk('div', 'abs themebg'); at(s, t.shelf[0], t.shelf[1]); s.style.cssText += `width:${t.shelf[2]}px;height:16px;border-radius:8px;background:#D9B48A`; scene.append(s); }
-  t.deco.forEach(([e, x, y, size]) => { const d = mk('div', 'abs deco', e); at(d, x, y); d.style.fontSize = size + 'px'; scene.append(d); });
+  // calm screens: at most one thing in the sky (kept to the right corner, away from the letters) and one on the ground
+  [t.deco.find(d => d[2] < 500 && d[1] >= 1100), t.deco.find(d => d[2] >= 500)].filter(Boolean).forEach(([e, x, y, size]) => { const d = mk('div', 'abs deco', e); at(d, x, y); d.style.fontSize = size + 'px'; scene.append(d); });
 }
 
 /* D: help the dog dig for bones */
@@ -1884,8 +1885,8 @@ function choose(l, next) {
 /* 8. celebrate: chant + sticker */
 function celebrate(l, next) {
   const [c] = pal(l);
-  const w = letterSVG(l, 440, [{ cls: 'ink', color: c, w: 14 }]); at(w, 330, 230); w.classList.add('popin'); scene.append(w);
-  const ani = mk('div', 'abs big-ani popin', critter(l)); at(ani, 900, 420); scene.append(ani);
+  const w = letterSVG(l, 680, [{ cls: 'ink', color: c, w: 14 }]); at(w, 220, 140); w.classList.add('popin'); scene.append(w);
+  const ani = mk('div', 'abs big-ani popin', critter(l)); at(ani, 980, 420); scene.append(ani);
   flowers(24); sfx.fanfare();
   later(() => speak(INTRO(l)), 600);
   [0, 750, 1500].forEach(t => later(() => { anim(w, 'hop'); anim(ani, 'hop'); }, 700 + t));
