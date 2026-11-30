@@ -225,7 +225,6 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .tapobj.off .ie{filter:grayscale(1) brightness(.8); opacity:.6}
 .tapobj.glow .ie{filter:drop-shadow(0 0 24px #FFE27A) drop-shadow(0 0 8px #FFF3B0)}
 .tapobj.gray .ie{filter:grayscale(1) brightness(1.2); opacity:.5}
-.crk{position:absolute; left:28%; top:40%; width:44%; height:30px}
 .vine{width:960px; height:22px; border-radius:11px; background:#6FBF5A}
 .scoop{width:190px; height:170px; border-radius:50% 50% 44% 44%; display:grid; place-items:center; color:#fff; font-size:90px; touch-action:none;
   box-shadow:inset 0 -14px 0 rgba(0,0,0,.08), inset 10px 10px 0 rgba(255,255,255,.35); text-shadow:0 3px 0 rgba(0,0,0,.14)}
@@ -1283,19 +1282,15 @@ function digGame(l, next) {
     const bone = mk('div', 'abs bone', boneSVG(l)); bone.style.width = '200px'; bone.style.height = '90px'; at(bone, x + 40, 795); scene.append(bone);
     const m = mk('div', 'abs mound popin', MOUND); m.style.width = '280px'; m.style.height = '160px'; m.style.animationDelay = (k * .12) + 's';
     at(m, x, 745); scene.append(m);
-    let dist = 0, acc = 0, id = null, lx = 0, ly = 0;
-    m.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (sp.done) return; id = e.pointerId; m.setPointerCapture(id); const p = pt(e); lx = p.x; ly = p.y; lastAct = performance.now(); });
-    m.addEventListener('pointermove', e => {
-      if (e.pointerId !== id || sp.done) return;
-      const p = pt(e), d = Math.hypot(p.x - lx, p.y - ly); lx = p.x; ly = p.y; dist += d; acc += d;
-      lastAct = performance.now(); hand.style.opacity = 0;
-      if (acc > 45) { acc = 0; dirt(p.x, p.y); noise(0, .06, .2, 500, .7); }
-      const pr = Math.min(1, dist / 850);
-      m.style.transform = `scaleY(${1 - pr * .9})`;
-      if (pr >= 1) reveal();
+    // one tap digs the whole mound: dirt flies, the mound sinks, the bone pops up
+    m.addEventListener('pointerdown', e => {
+      e.preventDefault(); ac(); if (sp.done) return;
+      sp.done = true; lastAct = performance.now(); hand.style.opacity = 0;
+      [60, 140, 220].forEach((dx, i) => later(() => dirt(x + dx, 790), i * 60));
+      noise(0, .25, .3, 500, .7);
+      m.style.transition = 'transform .3s ease-in'; m.style.transformOrigin = '50% 100%'; m.style.transform = 'scaleY(.1)';
+      later(reveal, 300);
     });
-    const up = e => { if (e.pointerId === id) id = null; };
-    m.addEventListener('pointerup', up); m.addEventListener('pointercancel', up);
     function reveal() {
       sp.done = true; m.style.transition = 'opacity .4s'; m.style.opacity = 0;
       bone.style.zIndex = 5; anim(bone, 'hop'); sfx.ding(); sparks(x + 140, 830, 14); speak([l, 'Dig, dig!']);
@@ -1314,9 +1309,9 @@ function digGame(l, next) {
   loop((dt, t) => {
     const r = spots.find(s => !s.done);
     if (!r) { hand.style.opacity = 0; return false; }
-    if (performance.now() - lastAct > 3000) { hand.style.opacity = 1; at(hand, r.x + 100 + Math.sin(t / 180) * 70, 790); }
+    if (performance.now() - lastAct > 3000) { hand.style.opacity = 1; at(hand, r.x + 100, 770 + Math.abs(Math.sin(t / 300)) * -40); }
   });
-  later(() => speak(['Help the dog dig!', 'Rub the dirt!']), 800);
+  later(() => speak(['Help the dog dig!', 'Dig, dig!']), 800);
 }
 
 /* themed music: tap the letter objects */
@@ -1575,9 +1570,8 @@ function tapStates(l, next, cfg) {
       }
       if (o.dataset.done) { anim(o, 'hop'); return; }
       st++; anim(o, 'wiggle'); tone(420 + st * 140, 0, .12, 'triangle', .12);
-      if (cfg.crack && st === 1) o.insertAdjacentHTML('beforeend', '<svg class="crk" viewBox="0 0 100 20"><path d="M0 10 L15 2 L30 16 L45 3 L60 17 L75 4 L100 12" stroke="#8A5A2B" stroke-width="5" fill="none" stroke-linejoin="round"/></svg>');
       if (st >= cfg.states.length - 1) {
-        em.textContent = cfg.states[cfg.states.length - 1]; o.querySelector('.crk')?.remove();
+        em.textContent = cfg.states[cfg.states.length - 1];
         o.dataset.done = '1'; o.classList.remove('off'); if (cfg.lamp) o.classList.add('glow');
         doneN++; anim(o, 'hop'); speak(cfg.each(l)); sfx.ding(); sparks(x + 95, 560, 14);
         if (doneN === xs.length) { if (cfg._stop) later(cfg._stop, 600); finish(cfg, ani, next); }
@@ -1699,8 +1693,8 @@ function hopGame(l, next, cfg) {
       const ch = r === tRow ? l : conf[r % conf.length];
       const p = mk('button', 'abs pad popin L', capHTML(ch)); p.type = 'button'; p.style.animationDelay = (r * .1) + 's';
       at(p, cols[round], y); scene.append(p);
-      p.addEventListener('click', () => {
-        if (lock) return; ac();
+      p.addEventListener('pointerdown', ev => {
+        ev.preventDefault(); if (lock) return; ac();
         if (ch !== l) { anim(p, 'shake'); noise(0, .25, .25, 900, .6); return; }
         lock = true;
         const x0 = parseFloat(frog.style.left), y0 = parseFloat(frog.style.top), x1 = cols[round] + 15, y1 = y - 150;
@@ -1741,7 +1735,7 @@ function whackGame(l, next, cfg) {
     const free = H.filter(s => !s.up);
     if (free.length) {
       const s = pick(free); s.up = true; s.m.classList.add('up'); tone(700, 0, .08, 'sine', .06, 900);
-      later(() => { if (s.up) { s.up = false; s.m.classList.remove('up'); } }, 2300);
+      later(() => { if (s.up) { s.up = false; s.m.classList.remove('up'); } }, 3000);
     }
     later(popOne, 1200);
   }
@@ -1772,13 +1766,20 @@ function zipGame(l, next, cfg) {
       const ny = Math.max(12, Math.min(120, (pt(ev).y - oy - Y) / K));
       if (Math.abs(ny - py) > 4) tone(1400 + Math.random() * 300, 0, .03, 'square', .025);
       py = ny; draw(py); place();
-      if (py <= 14) {
-        fin = true; done++; py = 12; draw(py); place(); pull.classList.add('ok');
-        speak([l, 'zip!']); sfx.ding(); sparks(X + 150, Y + 40, 14); anim(wrap, 'hop');
-        if (done === 3) finish(cfg, ani, next);
-      }
+      if (py <= 14) zipped();
     });
-    const up = ev => { if (ev.pointerId === id) id = null; };
+    // letting go (or just tapping) finishes the zip by itself
+    const up = ev => {
+      if (ev.pointerId !== id) return; id = null;
+      if (fin) return;
+      const step = () => { if (fin) return; py = Math.max(12, py - 9); draw(py); place(); tone(1400 + Math.random() * 300, 0, .03, 'square', .025); if (py <= 14) zipped(); else later(step, 30); };
+      step();
+    };
+    function zipped() {
+      fin = true; done++; py = 12; draw(py); place(); pull.classList.add('ok');
+      speak([l, 'zip!']); sfx.ding(); sparks(X + 150, Y + 40, 14); anim(wrap, 'hop');
+      if (done === 3) finish(cfg, ani, next);
+    }
     pull.addEventListener('pointerup', up); pull.addEventListener('pointercancel', up);
   });
   const hand = mk('div', 'hand', '👆'); scene.append(hand);
@@ -1805,34 +1806,32 @@ function rubGame(l, next, cfg) {
     const cv = mk('div', 'abs ' + (sand ? 'sandpile' : 'foam') + ' popin');
     if (sand) cv.innerHTML = '<svg viewBox="0 0 300 200" width="100%" height="100%"><path d="M0 200 C10 90 80 40 150 38 C220 40 290 90 300 200Z" fill="#E9C989"/><path d="M118 70 L182 130 M182 70 L118 130" stroke="#E2463F" stroke-width="14" stroke-linecap="round"/></svg>';
     cv.style.animationDelay = (k * .12) + 's'; at(cv, x, sand ? y - 20 : y); scene.append(cv);
-    let dist = 0, acc = 0, id = null, lx = 0, ly = 0;
-    cv.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (sp.done) return; id = e.pointerId; cv.setPointerCapture(id); const p = pt(e); lx = p.x; ly = p.y; lastAct = performance.now(); });
-    cv.addEventListener('pointermove', e => {
-      if (e.pointerId !== id || sp.done) return;
-      const p = pt(e), d = Math.hypot(p.x - lx, p.y - ly); lx = p.x; ly = p.y; dist += d; acc += d;
-      lastAct = performance.now(); hand.style.opacity = 0;
-      if (acc > 50) { acc = 0; if (sand) dirt(p.x, p.y); else sparks(p.x, p.y, 3, ['#FFFFFF', '#D6EEFF']); noise(0, .06, .15, sand ? 500 : 2500, .7); }
-      const pr = Math.min(1, dist / 800);
-      if (sand) cv.style.transform = `scaleY(${1 - pr * .9})`; else cv.style.opacity = 1 - pr * .85;
-      if (pr >= 1) {
-        sp.done = true; cv.style.transition = 'opacity .4s'; cv.style.opacity = 0; rv.style.zIndex = 5;
-        anim(rv, 'hop'); sfx.ding(); sparks(x + 140, y + 120, 14); speak(cfg.each(l, k)); found++;
+    // one tap clears the cover (sand sinks, foam bursts) and shows what was under it
+    cv.addEventListener('pointerdown', e => {
+      e.preventDefault(); ac(); if (sp.done) return;
+      sp.done = true; lastAct = performance.now(); hand.style.opacity = 0;
+      if (sand) [60, 150, 240].forEach((dx, i) => later(() => dirt(x + dx, y + 60), i * 60));
+      else sparks(x + 140, y + 140, 18, ['#FFFFFF', '#D6EEFF']);
+      noise(0, .25, .25, sand ? 500 : 2500, .7);
+      cv.style.transition = 'transform .3s ease-in, opacity .35s';
+      if (sand) { cv.style.transformOrigin = '50% 100%'; cv.style.transform = 'scaleY(.1)'; } else cv.style.transform = 'scale(1.15)';
+      cv.style.opacity = 0;
+      later(() => {
+        rv.style.zIndex = 5; anim(rv, 'hop'); sfx.ding(); sparks(x + 140, y + 120, 14); speak(cfg.each(l, k)); found++;
         if (found === spots.length) finish(cfg, ani, next, 4200);
-      }
+      }, 300);
     });
-    const up = e => { if (e.pointerId === id) id = null; };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   });
   loop((dt, t) => {
     const r = spots.find(s => !s.done);
     if (!r) { hand.style.opacity = 0; return false; }
-    if (performance.now() - lastAct > 3000) { hand.style.opacity = 1; at(hand, r.x + 110 + Math.sin(t / 180) * 70, cfg.cover === 'sand' ? 720 : 450); }
+    if (performance.now() - lastAct > 3000) { hand.style.opacity = 1; at(hand, r.x + 110, (cfg.cover === 'sand' ? 720 : 450) - Math.abs(Math.sin(t / 300)) * 40); }
   });
   later(() => speak(cfg.start), 700);
 }
 
 Object.assign(GAMES, {
-  E: (l, n) => tapStates(l, n, { states: ['🥚', '🥚', '🐣'], crack: true, start: ['Tap the eggs!'], each: l => [l, 'egg!'], end: ['Peep, peep!', 'Baby chicks!'] }),
+  E: (l, n) => tapStates(l, n, { states: ['🥚', '🐣'], start: ['Tap the eggs!'], each: l => [l, 'egg!'], end: ['Peep, peep!', 'Baby chicks!'] }),
   F: (l, n) => hopGame(l, n, { start: ['Hop on'], end: ['Yay!', 'Good jumping, frog!'] }),
   G: (l, n) => collectGame(l, n, { item: '🍇', start: ['Pick the grapes!'], each: l => [l, 'grapes!'], end: ['Yummy!', 'Grapes for the giraffe!'] }),
   H: (l, n) => dragTo(l, n, { mode: 'wear', items: ['🎩', '👒', '🧢', '👑'], start: ['Put on a hat!'], each: l => [l, 'hat!'], end: ['So silly!', 'Happy hippo!'] }),
@@ -1846,7 +1845,7 @@ Object.assign(GAMES, {
   P: (l, n) => dragTo(l, n, { mode: 'place', items: ['🍄', '🧀', '🍅', '🫑', '🍍'], start: ['Make a pizza!'], each: l => [l, 'pizza!'], end: ['Yum, yum!', 'Pizza for the penguin!'] }),
   Q: (l, n) => tapStates(l, n, { states: ['🦆', '🦆'], quack: true, start: ['Tap the ducks!'], each: () => ['Quack, quack!'], end: ['Q', 'is for quack!'] }),
   R: (l, n) => rainbowGame(l, n, { start: ['Color the rainbow!'], end: ['Beautiful!', 'A big rainbow!'] }),
-  S: (l, n) => tapStates(l, n, { states: ['🌱', '🌿', '🌻'], start: ['Grow the sunflowers!'], each: l => [l, 'sunflower!'], end: ['So tall!', 'Sunny sunflowers!'] }),
+  S: (l, n) => tapStates(l, n, { states: ['🌱', '🌻'], start: ['Grow the sunflowers!'], each: l => [l, 'sunflower!'], end: ['So tall!', 'Sunny sunflowers!'] }),
   T: stack,
   U: (l, n) => tapStates(l, n, { states: ['🌂', '☂️'], rain: true, start: ['It is raining!', 'Open the umbrellas!'], each: l => [l, 'umbrella!'], end: ['Yay!', 'We stay dry!'] }),
   V: (l, n) => dragTo(l, n, { mode: 'load', items: ['🥕', '🥦', '🌽', '🍆'], start: ['Load the van!'], each: l => [l, 'van!'], end: ['Vroom, vroom!', 'Off we go!'] }),
@@ -1868,8 +1867,8 @@ function choose(l, next) {
       const c = mk('button', 'abs ccard popin L', capHTML(x)); c.type = 'button'; c.setAttribute('aria-label', x);
       c.style.color = cols[k][0]; c.style.animationDelay = (k * .12) + 's';
       at(c, CARD_X[k], CARD_Y); scene.append(c);
-      c.addEventListener('click', () => {
-        if (lock) return; ac();
+      c.addEventListener('pointerdown', ev => {
+        ev.preventDefault(); if (lock) return; ac();
         if (x === l) {
           lock = true; c.classList.add('right'); anim(c, 'hop'); sfx.ding(); sparks(CARD_X[k] + 230, CARD_Y + 240, 16);
           speak([l, pick(['Yes!', 'You got it!', 'Great job!'])]); round++;
