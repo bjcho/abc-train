@@ -34,3 +34,21 @@ test('pickLessonGames keeps signature+puzzle and varies the third', () => {
   }
   assert.strictEqual(A.pickLessonGames('B', null, () => 0)[2], 'choose');
 });
+
+const AZ = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+test('buildChoices gives 3 unique with one target', () => {
+  for (let i = 0; i < 30; i++) {
+    const c = A.buildChoices('A', ['H', 'V', 'N', 'K'], AZ, {}, Math.random);
+    assert.strictEqual(c.length, 3);
+    assert.strictEqual(new Set(c).size, 3);
+    assert.strictEqual(c.filter(x => x === 'A').length, 1);
+  }
+});
+test('buildChoices prefers missed letters', () => {
+  const c = A.buildChoices('A', ['H', 'V'], AZ, { R: 3 }, Math.random);
+  assert.ok(c.includes('R'));
+});
+test('buildChoices uses confusers before random letters', () => {
+  const c = A.buildChoices('A', ['H', 'V'], AZ, {}, Math.random);
+  assert.deepStrictEqual([...c].sort(), ['A', 'H', 'V']);
+});

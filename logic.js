@@ -22,7 +22,25 @@
     return ['signature', 'puzzle', pool[Math.floor(rng() * pool.length)]];
   }
 
-  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor, pickLessonGames };
+  function shuffleWith(a, rng) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  // Three choices with exactly one answer. Wrong choices come from letters the
+  // child mixed up before (most first), then the letter's look-alikes, then any letter.
+  function buildChoices(target, conf, pool, miss, rng) {
+    const missed = Object.keys(miss || {}).filter(k => miss[k] > 0).sort((a, b) => miss[b] - miss[a]);
+    const wrong = [];
+    for (const x of [...missed, ...conf, ...shuffleWith(pool, rng)]) {
+      if (x !== target && !wrong.includes(x) && pool.includes(x)) wrong.push(x);
+      if (wrong.length === 2) break;
+    }
+    return shuffleWith([target, ...wrong], rng);
+  }
+
+  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor, pickLessonGames, buildChoices };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ABC = Object.assign(root.ABC || {}, api);
 })(this);

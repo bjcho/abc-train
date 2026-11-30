@@ -217,10 +217,6 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .bobi{animation:bob 2.6s ease-in-out infinite; animation-delay:var(--d)}
 .swing{animation:swing .6s; transform-origin:50% -70px}
 @keyframes swing{25%{transform:rotate(10deg)}60%{transform:rotate(-7deg)}}
-.carrier{position:absolute; left:0; top:0; z-index:2; touch-action:none}
-.carrier svg{display:block; overflow:visible}
-.road{width:1600px; height:26px; border-radius:13px; background:#E1E6EF}
-.water{width:1600px; height:58px; border-radius:30px 30px 0 0; background:linear-gradient(#A8DCFF,#7CC5F2); opacity:.88; z-index:3; pointer-events:none}
 .ti{position:absolute; line-height:1; text-align:center; touch-action:none}
 .ti .ie{display:block; line-height:1}
 .it{position:absolute; left:50%; bottom:-.06em; transform:translateX(-50%); font-size:.36em; width:1.5em; height:1.5em; border-radius:50%; background:#fff; color:#2A3654; box-shadow:0 .08em 0 rgba(0,0,0,.14); display:grid; place-items:center; pointer-events:none}
@@ -255,7 +251,9 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .foam{width:300px; height:300px; border-radius:16px; z-index:3; touch-action:none; box-shadow:inset 0 0 30px rgba(150,190,230,.5);
   background:radial-gradient(circle at 30% 30%, #fff 0 18%, transparent 19%), radial-gradient(circle at 70% 40%, #fff 0 22%, transparent 23%), radial-gradient(circle at 45% 70%, #fff 0 24%, transparent 25%), radial-gradient(circle at 80% 80%, #fff 0 16%, transparent 17%), #EAF4FB}
 .sandpile{width:300px; height:200px; transform-origin:50% 100%; z-index:3; touch-action:none}
-.ccard{width:340px; height:400px; border-radius:40px; background:var(--panel); box-shadow:0 12px 0 var(--line); display:grid; place-items:center; font-size:270px; text-shadow:0 6px 0 rgba(0,0,0,.08)}
+.ccard{width:460px; height:480px; border-radius:48px; background:var(--panel); box-shadow:0 12px 0 var(--line); display:grid; place-items:center; font-size:490px; text-shadow:0 6px 0 rgba(0,0,0,.08); touch-action:none}
+.ccard .cin{animation:bob 2.6s ease-in-out infinite}
+.ccard .ride{position:absolute; left:50%; top:-70px; transform:translateX(-50%); font-size:110px; font-style:normal; line-height:1; pointer-events:none}
 .ccard.right{box-shadow:0 0 0 12px #86EFAC, 0 12px 0 12px #4ADE80}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important}
@@ -1096,46 +1094,45 @@ function trace(l, next) {
 }
 
 /* 4. find the letter among look-alikes */
+// find: three big cards, one answer, three rounds. Letters with a theme arrive riding their carrier.
+const RIDE = { plane: '✈️', balloon: '🎈', car: '🚗', duck: '🦆' };
+const CARD_X = [40, 570, 1100], CARD_Y = 250;
 function find(l, next) {
-  if (CARRIER[l]) return findThemed(l, next, CARRIER[l]);
-  const conf = CONF[l] || [];
-  const others = [...conf, ...shuffle(L.filter(x => x !== l && !conf.includes(x)))].slice(0, 5);
-  const items = shuffle([l, l, l, l, ...others]).map((x, i) => {
-    const e = mk('div', 'float L', capHTML(x)); e.style.color = PAL[i % 6][0];
-    const s = { e, x: 80 + Math.random() * 1300, y: 150 + Math.random() * 640, vx: (Math.random() < .5 ? -1 : 1) * (35 + Math.random() * 45), vy: (Math.random() < .5 ? -1 : 1) * (25 + Math.random() * 35), l: x, alive: true, fly: false };
-    e.style.transform = `translate(${s.x}px,${s.y}px)`;
-    e.style.opacity = 0; e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: i * 60, fill: 'forwards' });
-    scene.append(e);
-    e.addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      if (!s.alive || s.fly) return;
-      if (x === l) {
-        s.alive = false; e.classList.add('gone'); say(l); sfx.pop(); sparks(s.x + 75, s.y + 85, 14);
-        later(() => e.remove(), 350);
-        if (!items.some(it => it.l === l && it.alive)) {
-          later(() => { items.forEach(it => { if (it.alive) { it.fly = true; it.vy = -1400; } }); sfx.whoosh(); }, 500);
-          later(() => {
+  const kind = CARRIER[l] || '';
+  const emo = kind.startsWith('emo:') ? kind.split(':') : null;
+  const ride = emo ? emo[1] : RIDE[kind] || '';
+  const mo = emo ? emo[2] : kind === 'balloon' ? 'rise' : kind ? 'lane' : 'pop';
+  const from = { lane: 'translateX(-1700px)', fly: 'translateX(1700px)', fall: 'translateY(-1000px)', rise: 'translateY(1000px)', hop: 'translateY(1000px)' }[mo];
+  let round = 0;
+  function play() {
+    scene.querySelectorAll('.ccard').forEach(c => c.remove());
+    const opts = ABC.buildChoices(l, CONF[l] || [], L, {}, Math.random), cols = shuffle(PAL);
+    let lock = false;
+    opts.forEach((x, k) => {
+      const c = mk('button', 'abs ccard L', `<div class="cin">${capHTML(x)}</div>${ride ? `<i class="ride">${ride}</i>` : ''}`);
+      c.type = 'button'; c.setAttribute('aria-label', x); c.style.color = cols[k][0];
+      c.querySelector('.cin').style.animationDelay = (k * -.6) + 's';
+      at(c, CARD_X[k], CARD_Y); scene.append(c);
+      if (from) c.animate([{ transform: from }, { transform: 'none' }], { duration: 700, delay: k * 120, easing: 'cubic-bezier(.3,1.2,.5,1)', fill: 'backwards' });
+      else { c.classList.add('popin'); c.style.animationDelay = (k * .12) + 's'; }
+      c.addEventListener('pointerdown', ev => {
+        ev.preventDefault(); ac();
+        if (lock) return;
+        if (x === l) {
+          lock = true; c.classList.add('right'); anim(c, 'hop'); say(l); sfx.ding(); sparks(CARD_X[k] + 230, CARD_Y + 240, 16);
+          round++;
+          later(round < 3 ? play : () => {
+            scene.querySelectorAll('.ccard').forEach(e => e.remove());
             const w = letterSVG(l, 520, [{ cls: 'ink', color: pal(l)[0], w: 14 }]); at(w, 540, 220); w.classList.add('popin'); scene.append(w);
             flowers(); sfx.fanfare(); praise();
-          }, 1100);
-          later(next, 3400);
-        }
-      } else { anim(e.firstChild, 'wiggle'); sfx.boop(); }
+            later(next, 2600);
+          }, 1300);
+        } else { anim(c, 'shake'); sfx.boop(); say(x); }
+      });
     });
-    return s;
-  });
-  loop(dt => {
-    for (const s of items) {
-      if (!s.alive) continue;
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      if (!s.fly) {
-        if (s.x < 40 || s.x > 1410) { s.vx *= -1; s.x = Math.max(40, Math.min(1410, s.x)); }
-        if (s.y < 140 || s.y > 800) { s.vy *= -1; s.y = Math.max(140, Math.min(800, s.y)); }
-      }
-      s.e.style.transform = `translate(${s.x}px,${s.y}px)`;
-    }
-  });
-  later(() => speak(['Find the letter', l]), 600);
+    later(() => speak(round === 0 ? ['Find the letter', l] : [l]), 600);
+  }
+  play();
 }
 
 /* shape puzzle: build the letter from its pieces */
@@ -1402,91 +1399,6 @@ function musicThemed(l, next, kind) {
 }
 
 /* themed find: letters ride on things that move */
-function balloonSVG(l, c, e) {
-  return `<svg viewBox="0 0 100 154" width="100%" height="100%"><path d="M50 108 C44 124 58 134 50 152" fill="none" stroke="#A9B6CC" stroke-width="2"/><path d="M44 106 L56 106 L50 98Z" fill="${e}"/><ellipse cx="50" cy="52" rx="44" ry="52" fill="${c}"/><ellipse cx="32" cy="30" rx="9" ry="14" fill="#fff" opacity=".35" transform="rotate(-25 32 30)"/><text x="50" y="72" text-anchor="middle" font-family="Baloo 2, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="58" fill="#fff">${l}</text></svg>`;
-}
-function carrierSVG(kind, x, [col, dk], dir) {
-  const T = (tx, ty, fs, fill) => `<text x="${tx}" y="${ty}" text-anchor="middle" font-family="Baloo 2, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="${fs}" fill="${fill}">${x}</text>`;
-  const flip = (W, g) => dir < 0 ? `<g transform="translate(${W} 0) scale(-1 1)">${g}</g>` : g;
-  if (kind === 'balloon') return balloonSVG(x, col, dk);
-  if (kind === 'plane') return `<svg viewBox="0 0 250 140" width="100%" height="100%">${flip(250, `<path d="M38 70 L14 22 L62 52Z" fill="${dk}"/><ellipse cx="125" cy="76" rx="102" ry="34" fill="${col}"/><ellipse cx="128" cy="98" rx="52" ry="12" fill="${dk}"/><circle cx="184" cy="64" r="9" fill="#fff"/><circle cx="208" cy="68" r="7" fill="#fff"/><rect x="226" y="50" width="8" height="52" rx="4" fill="#9AA6BD"/>`)}${T(122, 94, 52, '#fff')}</svg>`;
-  if (kind === 'car') return `<svg viewBox="0 0 250 160" width="100%" height="100%">${flip(250, `<path d="M62 64 Q76 20 118 20 L160 20 Q192 20 206 64Z" fill="${col}"/><path d="M86 60 Q94 32 116 32 L128 32 L128 60Z M140 60 L140 32 L158 32 Q178 32 186 60Z" fill="#E6F4FF"/><rect x="10" y="58" width="232" height="62" rx="26" fill="${col}"/><circle cx="234" cy="80" r="8" fill="#FFE27A"/><circle cx="66" cy="124" r="24" fill="#3B3B4F"/><circle cx="66" cy="124" r="9" fill="#C9D1E0"/><circle cx="186" cy="124" r="24" fill="#3B3B4F"/><circle cx="186" cy="124" r="9" fill="#C9D1E0"/>`)}${T(126, 108, 48, '#fff')}</svg>`;
-  return `<svg viewBox="0 0 200 170" width="100%" height="100%">${flip(200, `<path d="M18 92 L4 62 L44 84Z" fill="#FFC21A"/><ellipse cx="92" cy="112" rx="80" ry="48" fill="#FFD43B"/><circle cx="148" cy="60" r="36" fill="#FFD43B"/><ellipse cx="186" cy="66" rx="16" ry="9" fill="#FF8A1F"/><ellipse cx="156" cy="52" rx="6" ry="8" fill="#3B2B45"/><circle cx="154" cy="49" r="2.4" fill="#fff"/><ellipse cx="136" cy="74" rx="8" ry="5" fill="#FF8FAB" opacity=".6"/>`)}${T(90, 130, 56, col)}</svg>`;
-}
-function findThemed(l, next, kind) {
-  const conf = CONF[l] || [];
-  const others = [...conf, ...shuffle(L.filter(x => x !== l && !conf.includes(x)))].slice(0, 5);
-  const labels = shuffle([l, l, l, l, ...others]);
-  const emo = kind.startsWith('emo:') ? kind.split(':') : null;
-  const mo = emo ? emo[2] : kind === 'car' || kind === 'duck' ? 'lane' : kind === 'balloon' ? 'rise' : 'fly';
-  const [W, H] = emo ? [180, 200] : { plane: [250, 140], balloon: [150, 231], car: [250, 160], duck: [200, 170] }[kind];
-  const lanes = kind === 'car' ? [210, 430, 650] : (mo === 'lane' || mo === 'hop') ? [230, 450, 670] : null;
-  const laneSp = kind === 'car' ? [130, 100, 150] : kind === 'duck' ? [55, 42, 65] : [110, 85, 130].map(v => v * (emo && emo[1] === '🐌' ? .35 : 1));
-  if (kind === 'car') lanes.forEach(y => { const r = mk('div', 'abs road'); at(r, 0, y + 140); scene.append(r); });
-  if (kind === 'duck') lanes.forEach(y => { const r = mk('div', 'abs water'); at(r, 0, y + 132); scene.append(r); });
-  const items = labels.map((x, i) => {
-    const s = { l: x, alive: true, fly: false, ph: Math.random() * 6, vx: 0, vy: 0 };
-    if (lanes) { const ln = i % 3; s.y = lanes[ln]; s.vx = (ln % 2 ? -1 : 1) * laneSp[ln]; s.x = Math.floor(i / 3) * 560 + ln * 140 + rand(80); }
-    else if (mo === 'fly') { s.y = 140 + (i % 4) * 175; s.vx = (i % 2 ? -1 : 1) * (80 + rand(60)); s.x = rand(1400); }
-    else if (mo === 'fall') { s.x = 60 + (i * 157) % 1400; s.y = -200 + rand(1100); s.vy = 50 + rand(35); }
-    else if (mo === 'drift') { s.x = 80 + rand(1300); s.y = 150 + rand(600); s.vx = (rand(2) ? -1 : 1) * (35 + rand(40)); s.vy = (rand(2) ? -1 : 1) * (25 + rand(30)); }
-    else { s.x = 60 + (i * 157) % 1400; s.y = 250 + rand(750); s.vy = -(55 + rand(35)); }
-    let e;
-    if (emo) { e = mk('div', 'carrier ti', tagged(emo[1], x)); e.style.fontSize = '150px'; if (s.vx > 0) e.querySelector('.ie').style.transform = 'scaleX(-1)'; }
-    else e = mk('div', 'carrier', carrierSVG(kind, x, PAL[i % 6], s.vx < 0 ? -1 : 1));
-    e.style.width = W + 'px'; e.style.height = H + 'px';
-    s.e = e; s.cx = s.x; scene.append(e);
-    e.addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      if (!s.alive || s.fly) return;
-      if (x === l) {
-        s.alive = false; say(l); sfx.pop(); sparks(s.cx + W / 2, s.y + H / 2, 14);
-        e.animate([{ transform: e.style.transform, opacity: 1 }, { transform: e.style.transform + ' scale(1.5)', opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => e.remove();
-        if (!items.some(it => it.l === l && it.alive)) {
-          later(() => { items.forEach(it => { if (it.alive) { it.fly = true; it.vx *= 9; it.vy = mo === 'rise' ? -1400 : mo === 'drift' ? -1200 : it.vy; } }); sfx.whoosh(); }, 500);
-          later(() => {
-            const w = letterSVG(l, 520, [{ cls: 'ink', color: pal(l)[0], w: 14 }]); at(w, 540, 220); w.classList.add('popin'); scene.append(w);
-            flowers(); sfx.fanfare(); praise();
-          }, 1200);
-          later(next, 3600);
-        }
-      } else { anim(e.firstChild, 'wiggle'); sfx.boop(); }
-    });
-    return s;
-  });
-  loop((dt, t) => {
-    for (const s of items) {
-      if (!s.alive) continue;
-      if (mo === 'fall') {
-        s.y += s.vy * dt * (s.fly ? 12 : 1); if (!s.fly && s.y > 1000) s.y = -H;
-        s.cx = s.x + Math.sin(t / 800 + s.ph) * 40;
-        s.e.style.transform = `translate(${s.cx}px,${s.y}px) rotate(${Math.sin(t / 600 + s.ph) * 15}deg)`;
-        continue;
-      }
-      if (mo === 'drift') {
-        s.x += s.vx * dt; s.y += s.vy * dt;
-        if (!s.fly) {
-          if (s.x < 40 || s.x > 1400) { s.vx *= -1; s.x = Math.max(40, Math.min(1400, s.x)); }
-          if (s.y < 140 || s.y > 780) { s.vy *= -1; s.y = Math.max(140, Math.min(780, s.y)); }
-        }
-        s.cx = s.x; s.e.style.transform = `translate(${s.x}px,${s.y}px)`;
-        continue;
-      }
-      if (mo === 'rise') {
-        s.y += s.vy * dt; if (!s.fly && s.y < -H) s.y = 1000;
-        s.cx = s.x + Math.sin(t / 700 + s.ph) * 30;
-        s.e.style.transform = `translate(${s.cx}px,${s.y}px)`;
-        continue;
-      }
-      s.x += s.vx * dt;
-      if (!s.fly) { if (s.x > 1600) s.x = -W; if (s.x < -W) s.x = 1600; }
-      const bob = mo === 'fly' ? Math.sin(t / 500 + s.ph) * 14 : kind === 'duck' ? Math.sin(t / 400 + s.ph) * 5 : mo === 'hop' ? -Math.abs(Math.sin(t / 260 + s.ph)) * 60 : 0;
-      s.cx = s.x; s.e.style.transform = `translate(${s.x}px,${s.y + bob}px)`;
-    }
-  });
-  later(() => speak(['Find the letter', l]), 600);
-}
-
 /* ================= E–Z data ================= */
 Object.assign(THEME, {
   E: { sky: ['#EAF6FF', '#FFF8E8'], ground: '#E8D7A8', deco: [['☁️', 340, 110, 100], ['🐔', 1250, 830, 70], ['🌾', 420, 900, 60], ['🌾', 980, 905, 54]] },
@@ -1946,7 +1858,6 @@ Object.assign(GAMES, {
 
 /* pick the right letter out of three */
 function choose(l, next) {
-  const ani = sideCritter(l, 1390, 620, 180);
   let round = 0;
   function play() {
     scene.querySelectorAll('.ccard').forEach(c => c.remove());
@@ -1956,11 +1867,11 @@ function choose(l, next) {
     opts.forEach((x, k) => {
       const c = mk('button', 'abs ccard popin L', capHTML(x)); c.type = 'button'; c.setAttribute('aria-label', x);
       c.style.color = cols[k][0]; c.style.animationDelay = (k * .12) + 's';
-      at(c, 170 + k * 400, 250); scene.append(c);
+      at(c, CARD_X[k], CARD_Y); scene.append(c);
       c.addEventListener('click', () => {
         if (lock) return; ac();
         if (x === l) {
-          lock = true; c.classList.add('right'); anim(c, 'hop'); anim(ani, 'hop'); sfx.ding(); sparks(340 + k * 400, 450, 16);
+          lock = true; c.classList.add('right'); anim(c, 'hop'); sfx.ding(); sparks(CARD_X[k] + 230, CARD_Y + 240, 16);
           speak([l, pick(['Yes!', 'You got it!', 'Great job!'])]); round++;
           later(round < 3 ? play : () => { flowers(20); sfx.fanfare(); praise(); later(next, 2400); }, 2300);
         } else { anim(c, 'shake'); sfx.boop(); speak([x]); later(() => { if (!lock) speak(['Which one is', l]); }, 1200); }
@@ -2056,7 +1967,8 @@ $('#bookBtn').addEventListener('click', openBook);
 $('#gearBtn').addEventListener('click', openSettings);
 
 /* ================= boot ================= */
-window.__abc = { startLesson, runStep: i => runStep(i), showTrain };
+// dev hook: __abc.play('find', 'E') jumps straight into one game
+window.__abc = { startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 showTrain();
 })();
