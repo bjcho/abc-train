@@ -278,6 +278,7 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
   </div>
 </div>
 <script src="logic.js"></script>
+<script src="lc.js"></script>
 <script>
 (() => {
 'use strict';
@@ -314,7 +315,7 @@ Y:['M26 10 L50 50','M74 10 L50 50 L50 90'],
 Z:['M26 10 L74 10 L26 90 L74 90']
 };
 const PAL = [['#A78BFA','#7C5AE0'],['#F472B6','#D14A92'],['#84CC16','#5E9A08'],['#38BDF8','#1A93C9'],['#FBBF24','#D69A08'],['#FB7185','#DB4A60']];
-const pal = l => PAL[L.indexOf(l) % PAL.length];
+const pal = l => PAL[L.indexOf(l.toUpperCase()) % PAL.length]; // a small letter wears its capital's colours
 const FOODS = ['🍒','🍔','🧁','🍉','🍪','🍌','🍓','🥕','🍩','🧀'];
 const PRAISE = ['Great job!','Yay! You did it!','Awesome!','Wonderful!','Good job!'];
 const CR = {
@@ -351,7 +352,7 @@ function mixC(hex, to, a) {
   return `rgb(${f(16)},${f(8)},${f(0)})`;
 }
 function critter(l) {
-  const d = CR[l], c = d.c, x = new Set(d.x);
+  const d = CR[l.toUpperCase()], c = d.c, x = new Set(d.x);
   const ol = c === '#FFFFFF' ? '#C9C2D6' : mixC(c, '#3B2B45', .32);
   const lt = mixC(c, '#FFFFFF', .55);
   const S = `stroke="${ol}" stroke-width="4" stroke-linejoin="round"`;
@@ -447,6 +448,9 @@ function mk(tag, cls, html) { const e = document.createElement(tag); if (cls) e.
 function at(e, x, y) { e.style.left = x + 'px'; e.style.top = y + 'px'; return e; }
 function anim(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
 const capHTML = l => `<span>${l}</span>`;
+const glyph = capHTML; // works for capital and small letters alike
+// stroke paths for a capital (STROKES) or a small letter (lc.js)
+const strokesOf = l => (l >= 'a' && l <= 'z' ? ABC.STROKES_LC : STROKES)[l];
 
 let S = 1;
 let OX = 0, OY = 0, SW = 1600, SH = 1000;
@@ -692,7 +696,7 @@ function flowers(n = 34) {
 function letterSVG(l, size, layers) {
   const w = mk('div', 'abs');
   w.style.width = w.style.height = size + 'px'; w.style.zIndex = 5;
-  const ps = STROKES[l];
+  const ps = strokesOf(l);
   let h = `<svg viewBox="-8 -8 116 116" width="${size}" height="${size}" style="overflow:visible">`;
   for (const lay of layers) for (const d of ps) h += `<path class="${lay.cls}" d="${d}" fill="none" stroke="${lay.color}" stroke-width="${lay.w}" stroke-linecap="round" stroke-linejoin="round"${lay.dash ? ` stroke-dasharray="${lay.dash}"` : ''}/>`;
   h += '</svg>';
@@ -1143,7 +1147,7 @@ function puzzle(l, next) {
   const tmp = document.createElementNS(NS, 'svg');
   tmp.setAttribute('viewBox', '-8 -8 116 116'); tmp.style.cssText = 'position:absolute;width:10px;height:10px;visibility:hidden';
   document.body.append(tmp);
-  let ds = STROKES[l].slice();
+  let ds = strokesOf(l).slice();
   if (ds.length === 1) {
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ds[0]); tmp.append(p);
     const len = p.getTotalLength(), n = 60, pts = [];
@@ -1968,9 +1972,20 @@ $('#gearBtn').addEventListener('click', openSettings);
 
 /* ================= boot ================= */
 // dev hook: __abc.play('find', 'E') jumps straight into one game
-window.__abc = { startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
+// dev view: index.html?strokes draws all 52 letters' strokes on a grid (never shown to the child)
+function strokeSheet() {
+  clearScene(); hud('lesson');
+  [...L, ...'abcdefghijklmnopqrstuvwxyz'].forEach((l, i) => {
+    const w = letterSVG(l, 112, [{ cls: 'base', color: '#E4EBF5', w: 3 }, { cls: 'ink', color: PAL[i % 6][0], w: 10 }]);
+    const col = i % 26, row = i < 26 ? 0 : 1, x = 10 + (col % 13) * 122, y = 120 + (Math.floor(col / 13) + row * 2) * 200;
+    at(w, x, y); scene.append(w);
+    // baseline (y=90) guide under each letter
+    const g = mk('div', 'abs'); g.style.cssText += 'width:112px;height:0;border-top:2px solid #F59E0B'; at(g, x, y + 112 * 98 / 116); scene.append(g);
+  });
+}
+window.__abc = { strokeSheet, startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-showTrain();
+if (/[?&]strokes(&|$)/.test(location.search)) strokeSheet(); else showTrain();
 })();
 </script>
 </body>
