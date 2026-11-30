@@ -38,9 +38,21 @@ def phrases_from_lc():
     return out
 
 
+LETTER_PHRASE = re.compile(r"^(?:([A-Za-z])|(small|big) ([A-Za-z])|Big ([A-Z]), small ([a-z])!)$")
+
+
 def spoken(text):
-    """Turn single letters into their names: 'Big A, small a!' -> 'Big ay, small ay!'"""
-    return re.sub(r'(?<![A-Za-z])([A-Za-z])(?![A-Za-z])', lambda m: NAMES[m.group(1).upper()], text)
+    """Say letters by name in letter phrases only: 'Big A, small a!' -> 'Big ay, small ay!'.
+    Ordinary sentences keep their words ('You got a sticker!' stays as it is)."""
+    m = LETTER_PHRASE.match(text)
+    if not m:
+        return text
+    name = lambda c: NAMES[c.upper()]
+    if m.group(1):
+        return name(m.group(1))
+    if m.group(2):
+        return f'{m.group(2)} {name(m.group(3))}'
+    return f'Big {name(m.group(4))}, small {name(m.group(5))}!'
 
 
 def synth(voice, text):

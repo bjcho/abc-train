@@ -18,3 +18,10 @@ test('CONF_LC entries are lowercase letters, not self', () => {
     for (const x of xs) { assert.ok(az.includes(x), c + ':' + x); assert.notStrictEqual(x, c); }
   }
 });
+
+test('straight stems are drawn top to bottom, the way a child writes them', () => {
+  for (const c of az) for (const d of STROKES_LC[c]) {
+    const m = d.match(/^M(-?[\d.]+) (-?[\d.]+) L(-?[\d.]+) (-?[\d.]+)/);
+    if (m && m[1] === m[3] && Math.abs(m[2] - m[4]) > 5) assert.ok(+m[2] < +m[4], `${c}: ${d}`);
+  }
+});
