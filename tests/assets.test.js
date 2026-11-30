@@ -17,3 +17,13 @@ test('sw SHELL lists every local script and clip', () => {
   for (const f of scripts) assert.ok(s.has('./' + f), 'SHELL missing ' + f);
   for (const f of Object.values(JSON.parse(read('audio/voice.json')))) assert.ok(s.has('./audio/' + f), 'SHELL missing ' + f);
 });
+
+test('every NEW_PHRASES entry has a clip', () => {
+  const { NEW_PHRASES } = require('../lc.js');
+  const v = JSON.parse(read('audio/voice.json'));
+  assert.strictEqual(NEW_PHRASES.length, 84);
+  for (const p of NEW_PHRASES) {
+    assert.ok(v[p], 'no clip for: ' + p);
+    assert.ok(fs.existsSync(path.join(root, 'audio', v[p])), 'missing file ' + v[p]);
+  }
+});

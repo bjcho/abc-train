@@ -39,7 +39,15 @@
     s: ['z', 'c', 'e'], t: ['f', 'l', 'i'], u: ['n', 'v'], v: ['u', 'w', 'y'], w: ['m', 'v', 'u'], x: ['k', 'y', 'z'],
     y: ['v', 'g', 'j'], z: ['s', 'x', 'n']
   };
-  const api = { STROKES_LC, CONF_LC };
+  // sentences the lowercase lessons say; each one must have a recorded clip (tools/make_voice.py)
+  const az = 'abcdefghijklmnopqrstuvwxyz'.split('');
+  const NEW_PHRASES = [
+    ...az.map(c => 'small ' + c),
+    ...az.map(c => 'big ' + c.toUpperCase()),
+    ...az.map(c => `Big ${c.toUpperCase()}, small ${c}!`),
+    'Find the small one!', 'Which one is small', 'Put it on the train!', 'Small letters!', 'Choo choo!', 'They match!'
+  ];
+  const api = { STROKES_LC, CONF_LC, NEW_PHRASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ABC = Object.assign(root.ABC || {}, api);
 })(this);

@@ -27,3 +27,14 @@
 
 알파벳과 문장은 `audio/` 폴더의 녹음 파일(mp3)로 나와요. 아이패드 내장 음성은 홈 화면 앱에서 자주 멈춰서 바꿨어요.
 `audio/voice.json`이 "문장 → 파일" 목록이에요. 목록에 없는 새 문장은 아이패드 내장 음성으로 읽어요.
+
+### 새 문장 녹음하기
+
+1. `pip install piper-tts lameenc miniaudio`로 도구를 설치해요.
+2. [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium)에서 `en_US-amy-medium.onnx`와 `en_US-amy-medium.onnx.json`을 받아 `tools/.voices/`에 넣어요. 이 폴더는 저장소에 올리지 않아요.
+3. `lc.js`의 `NEW_PHRASES`에 문장을 더해요.
+4. `python tools/make_voice.py`를 실행해요. 아직 녹음이 없는 문장만 `a###.mp3`로 만들고, `audio/voice.json`과 `sw.js`(파일 목록, `VERSION`)를 고쳐요.
+   - `--dry-run`을 붙이면 무엇을 만들지 목록만 보여 줘요.
+   - `--only "small a"`처럼 쓰면 문장 하나만 다시 만들어요.
+
+업데이트할 때는 `index.html`, `sw.js`와 함께 `logic.js`, `lc.js`, 새 녹음 파일도 같이 올려야 해요.
