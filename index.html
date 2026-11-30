@@ -807,26 +807,30 @@ function showTrain(focus) {
 /* ================= lesson ================= */
 const WORD = {A:'alligator',B:'bear',C:'cat',D:'dog',E:'elephant',F:'frog',G:'giraffe',H:'hippo',I:'iguana',J:'jaguar',K:'koala',L:'lion',M:'monkey',N:'nightingale',O:'owl',P:'penguin',Q:'quack',R:'rabbit',S:'snail',T:'turtle',U:'unicorn',V:'viper',W:'whale',X:'fox',Y:'yak',Z:'zebra'};
 const INTRO = l => l === 'X' ? ['X', 'is in fox!'] : l === 'Q' ? ['Q', 'is for quack, quack!'] : [l, `is for ${WORD[l]}!`];
-const CHANT = l => [l, l, WORD[l] + '!'];
 const CUES = {A:['Slide down!','Slide down!','Across!'], B:['Big line down!','Frog jump! Little curve!','Little curve!'], C:['Magic C!'], D:['Big line down!','Frog jump! Big curve!']};
 const CONF = {A:['H','V','N','K'],B:['P','R','D','E'],C:['O','G','Q','U'],D:['O','P','B'],E:['F','B','L'],F:['E','P','T'],G:['C','O','Q'],H:['A','N','K'],I:['L','T','J'],J:['I','L','U'],K:['X','R','H'],L:['I','T','E'],M:['N','W','H'],N:['M','H','Z'],O:['C','Q','D'],P:['B','R','F'],Q:['O','G','C'],R:['P','B','K'],S:['Z','C','G'],T:['I','L','F'],U:['V','J','O'],V:['U','W','Y'],W:['M','V','N'],X:['K','Y','Z'],Y:['V','X','T'],Z:['N','S','X']};
 const GAMES = { A: appleGame, B: bubbleGame, C: cookieGame, D: digGame };
-const STEPS = [meet, signature, puzzle, trace, choose, music, find, celebrate];
+const GAME_FNS = { signature, puzzle, choose, find, music, trace };
 
+// a lesson: quick hello, three games (logic.js picks them), celebration
 function startLesson(l) {
-  cur = { l, step: 0 };
+  const last3 = store('abc2-last3') || {};
+  const games = ABC.pickLessonGames(l, last3[l] || null, Math.random);
+  last3[l] = games[2]; store('abc2-last3', last3);
+  cur = { l, step: 0, steps: [meet, ...games.map(g => GAME_FNS[g]), celebrate] };
   hud('lesson'); showBadge(false);
   badge.querySelector('span').textContent = l; badge.style.color = pal(l)[0];
-  dotsEl.innerHTML = STEPS.map(() => '<i></i>').join(''); dotsEl.style.setProperty('--c', pal(l)[0]);
+  dotsEl.innerHTML = cur.steps.map(() => '<i></i>').join(''); dotsEl.style.setProperty('--c', pal(l)[0]);
   runStep(0);
 }
 function runStep(i) {
   if (!cur) return;
-  if (i >= STEPS.length) { finishLesson(); return; }
+  const steps = cur.steps;
+  if (i >= steps.length) { finishLesson(); return; }
   cur.step = i; clearScene(); paintTheme(cur.l);
   [...dotsEl.children].forEach((d, k) => { d.className = k < i ? 'done' : k === i ? 'on' : ''; });
-  showBadge(i > 0 && i < STEPS.length - 1);
-  STEPS[i](cur.l, () => later(() => runStep(i + 1), 300));
+  showBadge(i > 0 && i < steps.length - 1);
+  steps[i](cur.l, () => later(() => runStep(i + 1), 300));
 }
 function finishLesson() {
   done.add(cur.l); store('abc2-done', [...done]);
@@ -850,19 +854,21 @@ function meet(l, next) {
   const w = letterSVG(l, 560, [{ cls: 'ink', color: c, w: 14 }]); at(w, 480, 190); scene.append(w);
   const inks = [...w.querySelectorAll('.ink')];
   inks.forEach(p => { const n = p.getTotalLength(); p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = n; });
+  // short hello: the child already knows the letter, so draw it all at once and move on
   later(() => {
-    const t = drawIn(inks);
-    later(() => { speak(['This is', l]); anim(w, 'hop'); }, t + 100);
-    later(() => { speak(INTRO(l)); anim(ani, 'hop'); }, t + 1900);
+    inks.forEach(p => { p.getBoundingClientRect(); p.style.transition = 'stroke-dashoffset 650ms ease-in-out'; p.style.strokeDashoffset = 0; });
+    sfx.draw(650);
+    const t = 650;
+    later(() => { speak(['This is', l]); anim(w, 'hop'); anim(ani, 'hop'); }, t + 50);
     later(() => {
       w.style.transition = 'transform .7s cubic-bezier(.5,0,.3,1), opacity .7s';
       w.style.transformOrigin = '0 0';
       w.style.transform = `translate(${34 - 480 + 12}px,${846 - 190 + 10}px) scale(.19)`;
       ani.style.transition = 'transform .6s ease-in'; ani.style.transform = 'translateX(700px)';
       sfx.whoosh();
-    }, t + 4300);
-    later(next, t + 5000);
-  }, 950);
+    }, t + 1150);
+    later(next, t + 1750);
+  }, 300);
 }
 
 /* 2. the letter's own game */
@@ -1971,7 +1977,7 @@ function celebrate(l, next) {
   const w = letterSVG(l, 440, [{ cls: 'ink', color: c, w: 14 }]); at(w, 330, 230); w.classList.add('popin'); scene.append(w);
   const ani = mk('div', 'abs big-ani popin', critter(l)); at(ani, 900, 420); scene.append(ani);
   flowers(24); sfx.fanfare();
-  later(() => speak(CHANT(l)), 600);
+  later(() => speak(INTRO(l)), 600);
   [0, 750, 1500].forEach(t => later(() => { anim(w, 'hop'); anim(ani, 'hop'); }, 700 + t));
   later(() => {
     const st = mk('div', 'sticker popin', critter(l)); at(st, 650, 260); scene.append(st);

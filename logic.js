@@ -14,7 +14,15 @@
     return { S, x: (W - w * S) / 2, y: (H - h * S) / 2, w, h, ox: (w - PLAY_W) / 2, oy: (h - PLAY_H) / 2 };
   }
 
-  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor };
+  // A lesson is: the letter's own game, the shape puzzle (the favourite), then one
+  // more game that differs from the one played last time for this letter.
+  const THIRD = ['choose', 'find', 'music', 'trace'];
+  function pickLessonGames(letter, last, rng) {
+    const pool = THIRD.filter(g => g !== last);
+    return ['signature', 'puzzle', pool[Math.floor(rng() * pool.length)]];
+  }
+
+  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor, pickLessonGames };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ABC = Object.assign(root.ABC || {}, api);
 })(this);

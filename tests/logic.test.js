@@ -25,3 +25,12 @@ test('stageFor keeps the play area whole and letterboxes extreme ratios', () => 
     assert.ok(r.x >= -1e-6 && r.y >= -1e-6);
   }
 });
+
+test('pickLessonGames keeps signature+puzzle and varies the third', () => {
+  for (let i = 0; i < 50; i++) {
+    const g = A.pickLessonGames('A', 'find', Math.random);
+    assert.deepStrictEqual(g.slice(0, 2), ['signature', 'puzzle']);
+    assert.ok(['choose', 'music', 'trace'].includes(g[2]), g[2]);
+  }
+  assert.strictEqual(A.pickLessonGames('B', null, () => 0)[2], 'choose');
+});
