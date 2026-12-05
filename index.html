@@ -635,24 +635,36 @@ function loadVoices() {
 }
 if (canSpeak) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
 /* recorded voice clips (audio/voice.json maps each phrase to an mp3) */
-const clips = {}; let clipMap = null, clipsLoading = false, voiceSrcs = [];
+const clips = {}, clipPending = {}; let clipMap = null, clipsLoading = false, voiceSrcs = [], decoder = null;
 const clipKey = t => t;
+// Clips are decoded on their own offline context: when iOS freezes the sound and
+// resetAudio() swaps the live context, clips still being decoded are not lost.
+function decodeCtx() {
+  if (!decoder) { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; try { decoder = O ? new O(1, 1, 44100) : null; } catch (e) { decoder = null; } }
+  return decoder || ac();
+}
+function fetchClip(k) {
+  if (clips[k]) return Promise.resolve(clips[k]);
+  if (!clipMap || !clipMap[k]) return Promise.resolve(null);
+  return clipPending[k] || (clipPending[k] = fetch('audio/' + clipMap[k]).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => decodeCtx().decodeAudioData(b, ok, no)))
+    .then(buf => (clips[k] = buf), () => null).then(buf => { delete clipPending[k]; return buf; }));
+}
 function loadClips() {
   if (clipsLoading || !ac()) return; clipsLoading = true;
   fetch('audio/voice.json?a1').then(r => r.json()).then(m => {
     clipMap = m;
-    // letters first so they are ready soonest
+    // letters first so they are ready soonest; anything that failed gets one more go a little later
     const keys = Object.keys(m).sort((a, b) => a.length - b.length);
-    let i = 0;
+    let i = 0, running = 4;
     const next = () => {
-      if (i >= keys.length) return;
-      const k = keys[i++];
-      fetch('audio/' + m[k]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => actx.decodeAudioData(b, ok, no)))
-        .then(buf => { clips[k] = buf; }).catch(() => {}).then(next);
+      if (i < keys.length) { fetchClip(keys[i++]).then(next); return; }
+      if (--running === 0) setTimeout(() => keys.filter(k => !clips[k]).reduce((p, k) => p.then(() => fetchClip(k)), Promise.resolve()), 4000);
     };
-    for (let j = 0; j < 6; j++) next();
+    for (let j = 0; j < 4; j++) next();
   }).catch(() => { clipsLoading = false; });
 }
+const clipsReady = () => [Object.keys(clips).length, clipMap ? Object.keys(clipMap).length : 0];
 function playClips(parts) {
   const a = ac(); if (!a || !voiceOut) return false;
   const bufs = parts.map(t => clips[clipKey(String(t).trim())]);
@@ -665,9 +677,17 @@ function playClips(parts) {
   }
   return true;
 }
+let speakSeq = 0;
 function speak(parts) {
   parts = parts.map(t => /^[a-z]$/.test(t) ? 'small ' + t : t); // a lone small letter is said "small a"
+  const seq = ++speakSeq;
   if (playClips(parts)) return;
+  // recorded but not ready yet: fetch it now and play it (the iPad's own voice is often silent in the app)
+  if (clipMap && parts.every(t => clipMap[String(t).trim()])) {
+    const t0 = performance.now();
+    Promise.all(parts.map(t => fetchClip(String(t).trim()))).then(() => { if (seq === speakSeq && performance.now() - t0 < 2500) playClips(parts); });
+    return;
+  }
   if (!canSpeak || pausedByUs) return;
   try {
     const go = () => {
@@ -2045,6 +2065,8 @@ function openBook() {
 function openSettings() {
   loadVoices();
   const body = overlay('음성 설정');
+  const [got, all] = clipsReady();
+  body.append(mk('p', 'pnote', `녹음 준비: ${got} / ${all}${all && got < all ? ' (받는 중이에요)' : ''}`));
   const note = mk('p', 'pnote', canSpeak ? '아이에게 들려줄 영어 음성을 골라 주세요. 누르면 바로 들어볼 수 있어요.' : '이 화면에서는 음성 기능을 쓸 수 없어요. Chrome에서 링크를 열어 주세요.');
   body.append(note);
   const fsRow = mk('div', 'rrow', '<span>전체 화면</span>'); body.append(fsRow);
@@ -2093,7 +2115,7 @@ function strokeSheet() {
     const g = mk('div', 'abs'); g.style.cssText += 'width:112px;height:0;border-top:2px solid #F59E0B'; at(g, x, y + 112 * 98 / 116); scene.append(g);
   });
 }
-window.__abc = { strokeSheet, startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(g === 'match' ? l.toLowerCase() : l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
+window.__abc = { clipsReady, strokeSheet, startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(g === 'match' ? l.toLowerCase() : l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (/[?&]strokes(&|$)/.test(location.search)) strokeSheet(); else showTrain();
 })();
