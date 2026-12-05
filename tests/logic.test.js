@@ -52,3 +52,22 @@ test('buildChoices uses confusers before random letters', () => {
   const c = A.buildChoices('A', ['H', 'V'], AZ, {}, Math.random);
   assert.deepStrictEqual([...c].sort(), ['A', 'H', 'V']);
 });
+
+test('nextLessonKind', () => {
+  const s = a => new Set(a);
+  assert.strictEqual(A.nextLessonKind('A', s([]), s([]), null), 'uc');
+  assert.strictEqual(A.nextLessonKind('A', s(['A']), s([]), null), 'lc');
+  assert.strictEqual(A.nextLessonKind('A', s(['A']), s(['a']), 'lc'), 'uc');
+  assert.strictEqual(A.nextLessonKind('A', s(['A']), s(['a']), 'uc'), 'lc');
+});
+test('nextLessonKind handles missing lc store', () => {
+  assert.strictEqual(A.nextLessonKind('B', new Set(['B']), new Set(), null), 'lc');
+});
+
+test('pickLessonGames for small letters: match, puzzle, then not the last one', () => {
+  for (let k = 0; k < 20; k++) {
+    const g = A.pickLessonGames('a', 'trace', () => k / 20, 'lc');
+    assert.deepStrictEqual(g.slice(0, 2), ['match', 'puzzle']);
+    assert.ok(['choose', 'find'].includes(g[2]), g[2]);
+  }
+});

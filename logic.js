@@ -16,10 +16,19 @@
 
   // A lesson is: the letter's own game, the shape puzzle (the favourite), then one
   // more game that differs from the one played last time for this letter.
-  const THIRD = ['choose', 'find', 'music', 'trace'];
-  function pickLessonGames(letter, last, rng) {
-    const pool = THIRD.filter(g => g !== last);
-    return ['signature', 'puzzle', pool[Math.floor(rng() * pool.length)]];
+  // Small-letter lessons start with "match the train" instead of the letter's own game.
+  const THIRD = { uc: ['choose', 'find', 'music', 'trace'], lc: ['choose', 'find', 'trace'] };
+  function pickLessonGames(letter, last, rng, kind = 'uc') {
+    const pool = THIRD[kind].filter(g => g !== last);
+    return [kind === 'lc' ? 'match' : 'signature', 'puzzle', pool[Math.floor(rng() * pool.length)]];
+  }
+
+  // Which lesson a train car starts (L is the capital): capitals first; once both
+  // are done, take turns so the child plays both kinds.
+  function nextLessonKind(L, done, doneLc, lastKind) {
+    if (!done.has(L)) return 'uc';
+    if (!doneLc.has(L.toLowerCase())) return 'lc';
+    return lastKind === 'lc' ? 'uc' : 'lc';
   }
 
   function shuffleWith(a, rng) {
@@ -40,7 +49,7 @@
     return shuffleWith([target, ...wrong], rng);
   }
 
-  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor, pickLessonGames, buildChoices };
+  const api = { PLAY_W, PLAY_H, STAGE_MAX_W, STAGE_MAX_H, stageFor, pickLessonGames, nextLessonKind, buildChoices };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ABC = Object.assign(root.ABC || {}, api);
 })(this);

@@ -90,8 +90,11 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .car .wheel::after{content:""; position:absolute; inset:16px; border-radius:50%; background:var(--e)}
 .car .w1{left:52px} .car .w2{right:52px}
 .car .hook{position:absolute; left:-14px; bottom:120px; width:44px; height:16px; border-radius:8px; background:#8A97B3}
-.car .star{position:absolute; right:6px; bottom:228px; width:76px; height:76px; display:none}
-.car.done .star{display:block}
+.car .body > span{font-size:138px; letter-spacing:4px}
+.car .star{position:absolute; bottom:228px; width:76px; height:76px; display:none}
+.car .star.s1{left:6px} .car .star.s2{right:6px}
+.car .star.on{display:block}
+.car .star.empty{display:block; filter:grayscale(1); opacity:.35}
 .car:active .body{transform:translateY(6px)}
 .car.next .body{animation:nudge 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-12px)}}
@@ -172,11 +175,12 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .sheet{width:1420px; max-height:920px; overflow:auto; background:var(--panel); color:var(--ink); border-radius:40px; padding:28px 40px 36px; box-shadow:0 12px 0 var(--line); font-family:system-ui,"Noto Sans KR",sans-serif}
 .sheet-head{display:flex; align-items:center; justify-content:space-between; font-size:44px; font-weight:700; margin-bottom:20px}
 .close{width:84px; height:84px; border-radius:50%; background:var(--bg); font-size:44px; line-height:1}
-.grid{display:grid; grid-template-columns:repeat(9,140px); gap:14px; justify-content:center}
-.cell{position:relative; width:140px; height:170px; border-radius:26px; background:var(--bg); display:grid; place-items:center}
-.cell b{font-size:64px; color:var(--line)}
-.cell.got svg{width:118px; height:150px}
-.cell.got b{position:absolute; right:10px; bottom:8px; font-size:40px; color:var(--ink)}
+.grid{display:grid; grid-template-columns:repeat(6,auto); gap:16px 26px; justify-content:center}
+.pair{display:flex; gap:6px}
+.cell{position:relative; width:100px; height:130px; border-radius:22px; background:var(--bg); display:grid; place-items:center}
+.cell b{font-size:56px; color:var(--line)}
+.cell.got svg{width:88px; height:112px}
+.cell.got b{position:absolute; right:6px; bottom:4px; font-size:34px; color:var(--ink)}
 .pnote{font-size:28px; line-height:1.5; margin:6px 0 18px; opacity:.8}
 .vlist{display:flex; flex-wrap:wrap; gap:12px; margin-bottom:24px}
 .vbtn{padding:16px 24px; border-radius:20px; background:var(--bg); font-size:28px; text-align:left}
@@ -253,6 +257,18 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .ccard{width:460px; height:480px; border-radius:48px; background:var(--panel); box-shadow:0 12px 0 var(--line); display:grid; place-items:center; font-size:490px; text-shadow:0 6px 0 rgba(0,0,0,.08); touch-action:none}
 .ccard .cin{animation:bob 2.6s ease-in-out infinite}
 .ccard .ride{position:absolute; left:50%; top:-70px; transform:translateX(-50%); font-size:110px; font-style:normal; line-height:1; pointer-events:none}
+.mtrain{pointer-events:none; z-index:2}
+.mtrain > *{position:absolute}
+.meng{left:40px; top:200px; width:352px; height:368px}
+.meng svg{width:100%; height:100%}
+.mcar{left:400px; top:120px; width:760px; height:430px; border-radius:40px; background:var(--c);
+  box-shadow:inset 0 -22px 0 rgba(0,0,0,.08), inset 0 18px 0 rgba(255,255,255,.22)}
+.mcar > b{position:absolute; left:30px; top:50px; width:340px; height:330px; display:grid; place-items:center; font-size:430px; color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.12)}
+.mslot{position:absolute; left:410px; top:50px; width:320px; height:330px; border-radius:40px; border:8px dashed rgba(255,255,255,.85); background:rgba(255,255,255,.18); box-sizing:border-box}
+.mwheel{position:absolute; top:380px; width:120px; height:120px; border-radius:50%; background:#fff; border:22px solid var(--e); box-sizing:border-box}
+.mrail{left:0; top:596px; width:1600px; height:14px; border-radius:7px; background:#B9A58F}
+.mcard{width:320px; height:330px; border-radius:40px; background:var(--panel); box-shadow:0 10px 0 var(--line); display:grid; place-items:center; font-size:330px; text-shadow:0 6px 0 rgba(0,0,0,.08); touch-action:none; z-index:3}
+.mcard.right{box-shadow:0 0 0 12px #86EFAC}
 .ccard.right{box-shadow:0 0 0 12px #86EFAC, 0 12px 0 12px #4ADE80}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important}
@@ -650,6 +666,7 @@ function playClips(parts) {
   return true;
 }
 function speak(parts) {
+  parts = parts.map(t => /^[a-z]$/.test(t) ? 'small ' + t : t); // a lone small letter is said "small a"
   if (playClips(parts)) return;
   if (!canSpeak || pausedByUs) return;
   try {
@@ -754,7 +771,9 @@ $('#homeBtn').addEventListener('click', () => showTrain());
 $('#skipBtn').addEventListener('click', () => { if (cur) runStep(cur.step + 1); });
 
 /* ================= train ================= */
-let done = new Set(store('abc2-done') || []);
+let done = new Set(store('abc2-done') || []);          // capitals finished (format kept from v1)
+let doneLc = new Set(store('abc2-done-lc') || []);     // small letters finished
+const AZ = 'abcdefghijklmnopqrstuvwxyz'.split('');
 const CHICK = `<g><circle cx="60" cy="64" r="42" fill="#FFD43B"/><path d="M55 24q1-15 11-13q-5 6-3 13z" fill="#FFC21A"/>
   <ellipse cx="45" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><ellipse cx="75" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><circle cx="42.5" cy="53" r="3.4" fill="#fff"/><circle cx="72.5" cy="53" r="3.4" fill="#fff"/><circle cx="48" cy="61" r="1.6" fill="#fff"/><circle cx="78" cy="61" r="1.6" fill="#fff"/>
   <ellipse cx="35" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/><ellipse cx="85" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/>
@@ -787,14 +806,20 @@ function showTrain(focus) {
   const eng = mk('div', 'engine', ENGINE + '<i class="puff"></i><i class="puff"></i><i class="puff"></i>');
   eng.addEventListener('click', () => { sfx.toot(); anim(eng, 'toot'); });
   tr.append(eng);
-  const nextL = L.find(l => !done.has(l)) || 'A';
+  // the next car: first capital not done yet; after all 26, first small letter not done yet
+  const nextL = L.find(l => !done.has(l)) || L.find(l => !doneLc.has(l.toLowerCase())) || 'A';
+  const lastKind = store('abc2-lastkind') || {};
   L.forEach((l, i) => {
-    const [c, e] = pal(l);
+    const [c, e] = pal(l), lo = l.toLowerCase();
     const car = mk('button', 'car' + (done.has(l) ? ' done' : '') + (l === nextL ? ' next' : ''));
     car.type = 'button'; car.setAttribute('aria-label', l);
     car.style.setProperty('--c', c); car.style.setProperty('--e', e); car.style.setProperty('--d', (i * -.37) + 's');
-    car.innerHTML = `<div class="ani">${critter(l)}</div><div class="hook"></div><div class="body L">${capHTML(l)}</div><div class="wheel w1"></div><div class="wheel w2"></div><div class="star">${STAR}</div>`;
-    car.addEventListener('click', () => { say(l); later(() => startLesson(l), 450); });
+    car.innerHTML = `<div class="ani">${critter(l)}</div><div class="hook"></div><div class="body L"><span>${l}${lo}</span></div><div class="wheel w1"></div><div class="wheel w2"></div>`
+      + `<div class="star s1${done.has(l) ? ' on' : ''}">${STAR}</div><div class="star s2${doneLc.has(lo) ? ' on' : done.has(l) ? ' empty' : ''}">${STAR}</div>`;
+    car.addEventListener('click', () => {
+      const kind = ABC.nextLessonKind(l, done, doneLc, lastKind[l] || null);
+      say(kind === 'lc' ? lo : l); later(() => startLesson(l, kind), 450);
+    });
     tr.append(car);
   });
   sc.append(tr); scene.append(sc);
@@ -811,14 +836,18 @@ const INTRO = l => l === 'X' ? ['X', 'is in fox!'] : l === 'Q' ? ['Q', 'is for q
 const CUES = {A:['Slide down!','Slide down!','Across!'], B:['Big line down!','Frog jump! Little curve!','Little curve!'], C:['Magic C!'], D:['Big line down!','Frog jump! Big curve!']};
 const CONF = {A:['H','V','N','K'],B:['P','R','D','E'],C:['O','G','Q','U'],D:['O','P','B'],E:['F','B','L'],F:['E','P','T'],G:['C','O','Q'],H:['A','N','K'],I:['L','T','J'],J:['I','L','U'],K:['X','R','H'],L:['I','T','E'],M:['N','W','H'],N:['M','H','Z'],O:['C','Q','D'],P:['B','R','F'],Q:['O','G','C'],R:['P','B','K'],S:['Z','C','G'],T:['I','L','F'],U:['V','J','O'],V:['U','W','Y'],W:['M','V','N'],X:['K','Y','Z'],Y:['V','X','T'],Z:['N','S','X']};
 const GAMES = { A: appleGame, B: bubbleGame, C: cookieGame, D: digGame };
-const GAME_FNS = { signature, puzzle, choose, find, music, trace };
+const GAME_FNS = { signature, puzzle, choose, find, music, trace, match: matchTrain };
 
 // a lesson: quick hello, three games (logic.js picks them), celebration
-function startLesson(l) {
-  const last3 = store('abc2-last3') || {};
-  const games = ABC.pickLessonGames(l, last3[l] || null, Math.random);
+// kind 'uc' = capital lesson, 'lc' = small-letter lesson (cur.l is then the small letter)
+function startLesson(l, kind) {
+  kind = kind || (l >= 'a' && l <= 'z' ? 'lc' : 'uc');
+  l = kind === 'lc' ? l.toLowerCase() : l.toUpperCase();
+  const last3 = store('abc2-last3') || {}, lastKind = store('abc2-lastkind') || {};
+  const games = ABC.pickLessonGames(l, last3[l] || null, Math.random, kind);
   last3[l] = games[2]; store('abc2-last3', last3);
-  cur = { l, step: 0, steps: [meet, ...games.map(g => GAME_FNS[g]), celebrate] };
+  lastKind[l.toUpperCase()] = kind; store('abc2-lastkind', lastKind);
+  cur = { l, kind, step: 0, steps: [meet, ...games.map(g => GAME_FNS[g]), celebrate] };
   hud('lesson'); showBadge(false);
   badge.querySelector('span').textContent = l; badge.style.color = pal(l)[0];
   dotsEl.innerHTML = cur.steps.map(() => '<i></i>').join(''); dotsEl.style.setProperty('--c', pal(l)[0]);
@@ -828,17 +857,18 @@ function runStep(i) {
   if (!cur) return;
   const steps = cur.steps;
   if (i >= steps.length) { finishLesson(); return; }
-  cur.step = i; clearScene(); paintTheme(cur.l);
+  cur.step = i; clearScene(); paintTheme(cur.l.toUpperCase());
   [...dotsEl.children].forEach((d, k) => { d.className = k < i ? 'done' : k === i ? 'on' : ''; });
   showBadge(i > 0 && i < steps.length - 1);
   steps[i](cur.l, () => later(() => runStep(i + 1), 300));
 }
 function finishLesson() {
-  done.add(cur.l); store('abc2-done', [...done]);
-  const idx = L.indexOf(cur.l);
+  if (cur.kind === 'lc') { doneLc.add(cur.l); store('abc2-done-lc', [...doneLc]); }
+  else { done.add(cur.l); store('abc2-done', [...done]); }
+  const idx = L.indexOf(cur.l.toUpperCase());
   showTrain(L[Math.min(25, idx + 1)]);
 }
-function ground() { if (cur && THEME[cur.l]) return; const g = mk('div', 'abs'); at(g, -OX, 905); g.style.cssText += `width:${SW}px;height:${95 + OY}px;background:var(--hill)`; scene.append(g); return g; }
+function ground() { if (cur && THEME[cur.l.toUpperCase()]) return; const g = mk('div', 'abs'); at(g, -OX, 905); g.style.cssText += `width:${SW}px;height:${95 + OY}px;background:var(--hill)`; scene.append(g); return g; }
 function hearts(x, y, n = 5) {
   for (let i = 0; i < n; i++) {
     const h = mk('div', 'flower', '💗'); h.style.fontSize = (40 + rand(30)) + 'px';
@@ -849,6 +879,7 @@ function hearts(x, y, n = 5) {
 
 /* 1. meet the letter */
 function meet(l, next) {
+  if (cur && cur.kind === 'lc') return meetSmall(l, next);
   const [c] = pal(l);
   const ani = mk('div', 'abs big-ani drop', critter(l)); at(ani, 1090, 520);
   scene.append(ani); later(sfx.boing, 350);
@@ -870,6 +901,23 @@ function meet(l, next) {
     }, t + 1150);
     later(next, t + 1750);
   }, 300);
+}
+
+// small letter: its capital stands on the left, the small letter is drawn beside it (about 2 s)
+function meetSmall(l, next) {
+  const U = l.toUpperCase(), [c, e] = pal(l), X = 640, Y = 140;
+  const big = letterSVG(U, 560, [{ cls: 'ink', color: e, w: 14 }]); at(big, 60, 230); big.classList.add('popin'); scene.append(big);
+  const w = letterSVG(l, 680, [{ cls: 'ink', color: c, w: 14 }]); at(w, X, Y); scene.append(w);
+  const inks = [...w.querySelectorAll('.ink')];
+  inks.forEach(p => { const n = p.getTotalLength(); p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = n; });
+  later(() => { inks.forEach(p => { p.getBoundingClientRect(); p.style.transition = 'stroke-dashoffset 550ms ease-in-out'; p.style.strokeDashoffset = 0; }); sfx.draw(550); }, 200);
+  later(() => { speak([`Big ${U}, small ${l}!`]); anim(big, 'hop'); later(() => anim(w, 'hop'), 700); }, 800);
+  later(() => {
+    w.style.transition = 'transform .6s cubic-bezier(.5,0,.3,1)'; w.style.transformOrigin = '0 0';
+    w.style.transform = `translate(${46 - X}px,${1000 + OY - 154 - Y + 10}px) scale(.156)`;
+    big.style.transition = 'opacity .4s'; big.style.opacity = 0; sfx.whoosh();
+  }, 2700);
+  later(next, 3300);
 }
 
 /* 2. the letter's own game */
@@ -1062,6 +1110,11 @@ function trace(l, next) {
       const dx = s.pts[j][0] - x, dy = s.pts[j][1] - y;
       if (dx * dx + dy * dy < 13 * 13) best = j;
     }
+    if (s.len < 3) { // a dot (i, j): touch it to make it
+      const dx = s.pts[0][0] - x, dy = s.pts[0][1] - y;
+      if (dx * dx + dy * dy > 14 * 14) return;
+      pi = s.pts.length - 1; lastMove = performance.now(); hand.style.opacity = 0; place();
+    }
     if (best > pi) { pi = best; lastMove = performance.now(); hand.style.opacity = 0; place(); }
     if (pi >= s.pts.length - 3) {
       pi = s.pts.length - 1; place();
@@ -1101,7 +1154,7 @@ function trace(l, next) {
 const RIDE = { plane: '✈️', balloon: '🎈', car: '🚗', duck: '🦆' };
 const CARD_X = [40, 570, 1100], CARD_Y = 250;
 function find(l, next) {
-  const kind = CARRIER[l] || '';
+  const kind = CARRIER[l.toUpperCase()] || '', lc = cur && cur.kind === 'lc';
   const emo = kind.startsWith('emo:') ? kind.split(':') : null;
   const ride = emo ? emo[1] : RIDE[kind] || '';
   const mo = emo ? emo[2] : kind === 'balloon' ? 'rise' : kind ? 'lane' : 'pop';
@@ -1109,7 +1162,7 @@ function find(l, next) {
   let round = 0;
   function play() {
     scene.querySelectorAll('.ccard').forEach(c => c.remove());
-    const opts = ABC.buildChoices(l, CONF[l] || [], L, {}, Math.random), cols = shuffle(PAL);
+    const opts = lc ? ABC.buildChoices(l, ABC.CONF_LC[l] || [], AZ, {}, Math.random) : ABC.buildChoices(l, CONF[l] || [], L, {}, Math.random), cols = shuffle(PAL);
     let lock = false;
     opts.forEach((x, k) => {
       const c = mk('button', 'abs ccard L', `<div class="cin">${capHTML(x)}</div>${ride ? `<i class="ride">${ride}</i>` : ''}`);
@@ -1155,13 +1208,19 @@ function puzzle(l, next) {
     ds = ['M' + pts.slice(0, n / 2 + 1).join(' L'), 'M' + pts.slice(n / 2).join(' L')];
     p.remove();
   }
-  const pieces = ds.map(d => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); tmp.append(p); const b = p.getBBox(); p.remove(); return { d, b }; });
+  const pieces = ds.map(d => {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); tmp.append(p);
+    const b = p.getBBox(), len = p.getTotalLength(), key = [];
+    for (let i = 0; i <= 8; i++) { const q = p.getPointAtLength(len * i / 8); key.push(Math.round(q.x - b.x), Math.round(q.y - b.y)); }
+    p.remove(); return { d, b, key: key.join(',') }; // same key = same shape, so the pieces can swap places
+  });
   tmp.remove();
   let round = 0;
   function play() {
     scene.querySelectorAll('.ppiece,.pfull').forEach(e => e.remove());
     const n = pieces.length, cols = shuffle(PAL), order = shuffle(pieces.map((_, i) => i)), pad = 10;
     let placed = 0;
+    const spots = pieces.map(pc => ({ x: X0 + (pc.b.x - pad + 8) * k, y: Y0 + (pc.b.y - pad + 8) * k, key: pc.key, taken: false }));
     pieces.forEach((pc, i) => {
       const b = pc.b, vw = b.width + pad * 2, vh = b.height + pad * 2, pw = vw * k, ph = vh * k;
       const el = mk('div', 'abs ppiece popin', `<svg viewBox="${b.x - pad} ${b.y - pad} ${vw} ${vh}" width="100%" height="100%"><path d="${pc.d}" fill="none" stroke="${cols[i][0]}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
@@ -1174,7 +1233,11 @@ function puzzle(l, next) {
       el.style.animationDelay = (.2 + slot * .12) + 's';
       scene.append(el);
       draggable(el, (mx, my, node) => {
-        if (Math.hypot(parseFloat(node.style.left) - tx, parseFloat(node.style.top) - ty) > 130) return false;
+        const x = parseFloat(node.style.left), y = parseFloat(node.style.top);
+        const spot = spots.filter(o => !o.taken && o.key === pc.key && Math.hypot(x - o.x, y - o.y) <= 130)
+          .sort((a, b) => Math.hypot(x - a.x, y - a.y) - Math.hypot(x - b.x, y - b.y))[0];
+        if (!spot) return false;
+        spot.taken = true; const tx = spot.x, ty = spot.y;
         node.dataset.lock = '1'; node.style.zIndex = 2; at(node, tx, ty);
         sfx.pop(); later(() => sparks(tx + pw / 2, ty + ph / 2, 10), 250);
         placed++;
@@ -1860,13 +1923,55 @@ Object.assign(GAMES, {
   Z: (l, n) => zipGame(l, n, { start: ['Zip up the jackets!'], end: ['Zip, zip!', 'All zipped up!'] })
 });
 
+/* small letters: put the small letter on its capital's train car, three trains */
+function matchTrain(l, next) {
+  const U = l.toUpperCase(), CAR = { x: 400, y: 120, w: 760, h: 430 }, SLOT = { x: 810, y: 170 }, CX = [250, 640, 1030], CY = 640;
+  let round = 0;
+  function play() {
+    scene.querySelectorAll('.mtrain,.mcard').forEach(n => n.remove());
+    const [c, e] = PAL[(L.indexOf(U) + round) % PAL.length]; // a new colour each train
+    const tr = mk('div', 'abs mtrain'); at(tr, 0, 0);
+    tr.innerHTML = `<div class="mrail"></div><div class="meng">${ENGINE}</div>`
+      + `<div class="mcar" style="--c:${c};--e:${e}"><b class="L">${glyph(U)}</b><i class="mslot"></i><i class="mwheel" style="left:90px"></i><i class="mwheel" style="right:90px"></i></div>`;
+    scene.append(tr);
+    tr.animate([{ transform: 'translateX(-1700px)' }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,1,.5,1)' });
+    later(sfx.toot, 300);
+    const opts = ABC.buildChoices(l, ABC.CONF_LC[l] || [], AZ, {}, Math.random), cols = shuffle(PAL);
+    let won = false;
+    const cards = opts.map((x, k) => {
+      const card = mk('div', 'abs mcard popin L', glyph(x)); card.style.color = cols[k][0]; card.style.animationDelay = (.8 + k * .12) + 's';
+      at(card, CX[k], CY); scene.append(card);
+      draggable(card, (mx, my, node) => {
+        const onCar = mx > CAR.x - 60 && mx < CAR.x + CAR.w + 60 && my > CAR.y - 60 && my < CAR.y + CAR.h + 60;
+        if (!onCar || won) return false;
+        if (x !== l) { later(() => anim(node, 'shake'), 340); sfx.boop(); say(x); return false; }
+        won = true; node.dataset.lock = '1'; at(node, SLOT.x, SLOT.y); node.classList.add('right');
+        sfx.ding(); sparks(SLOT.x + 160, SLOT.y + 165, 16); speak(['They match!']);
+        cards.forEach(o => { if (o !== node) { o.style.transition = 'opacity .3s'; o.style.opacity = 0; } });
+        later(() => {
+          sfx.toot();
+          [tr, node].forEach(n => { n.style.transition = 'transform 1.5s cubic-bezier(.5,0,.8,.6)'; n.style.transform = 'translateX(1800px)'; });
+        }, 1300);
+        round++;
+        later(round < 3 ? play : () => { flowers(20); sfx.fanfare(); praise(); later(next, 2400); }, 2900);
+        return true;
+      }, () => tone(620, 0, .08, 'sine', .08));
+      return card;
+    });
+    const r = round;
+    later(() => speak(r === 0 ? ['Put it on the train!'] : [`big ${U}`]), 900);
+    later(() => { if (!won && round === r) anim(cards[opts.indexOf(l)], 'hop'); }, 7000); // gentle hint
+  }
+  play();
+}
+
 /* pick the right letter out of three */
 function choose(l, next) {
   let round = 0;
   function play() {
     scene.querySelectorAll('.ccard').forEach(c => c.remove());
     const conf = shuffle(CONF[l] || L.filter(x => x !== l)).slice(0, 2);
-    const opts = shuffle([l, ...conf]), cols = shuffle(PAL);
+    const opts = cur && cur.kind === 'lc' ? ABC.buildChoices(l, ABC.CONF_LC[l] || [], AZ, {}, Math.random) : shuffle([l, ...conf]), cols = shuffle(PAL);
     let lock = false;
     opts.forEach((x, k) => {
       const c = mk('button', 'abs ccard popin L', capHTML(x)); c.type = 'button'; c.setAttribute('aria-label', x);
@@ -1892,7 +1997,7 @@ function celebrate(l, next) {
   const w = letterSVG(l, 680, [{ cls: 'ink', color: c, w: 14 }]); at(w, 220, 140); w.classList.add('popin'); scene.append(w);
   const ani = mk('div', 'abs big-ani popin', critter(l)); at(ani, 980, 420); scene.append(ani);
   flowers(24); sfx.fanfare();
-  later(() => speak(INTRO(l)), 600);
+  later(() => speak(cur && cur.kind === 'lc' ? [`Big ${l.toUpperCase()}, small ${l}!`] : INTRO(l)), 600);
   [0, 750, 1500].forEach(t => later(() => { anim(w, 'hop'); anim(ani, 'hop'); }, 700 + t));
   later(() => {
     const st = mk('div', 'sticker popin', critter(l)); at(st, 650, 260); scene.append(st);
@@ -1903,8 +2008,8 @@ function celebrate(l, next) {
     }, 2000);
   }, 3000);
   later(() => {
-    const i = L.indexOf(l), nl = L[i + 1];
-    const tag = mk('button', 'nextTag go L', nl ? `<span class="e">${critter(nl)}</span>${capHTML(nl)}` : '<span class="e">🚂</span>');
+    const i = L.indexOf(l.toUpperCase()), nl = L[i + 1], shown = nl && (l === l.toLowerCase() ? nl.toLowerCase() : nl);
+    const tag = mk('button', 'nextTag go L', nl ? `<span class="e">${critter(nl)}</span>${capHTML(shown)}` : '<span class="e">🚂</span>');
     tag.type = 'button'; tag.setAttribute('aria-label', '다음');
     tag.addEventListener('click', () => { sfx.toot(); next(); });
     scene.append(tag);
@@ -1922,14 +2027,18 @@ function overlay(title) {
   return sh.querySelector('.sheet-body');
 }
 function openBook() {
-  const body = overlay(`스티커북 ${done.size} / 26`);
+  const body = overlay(`스티커북 ${done.size + doneLc.size} / 52`);
   const g = mk('div', 'grid'); body.append(g);
+  // each letter has two spots side by side: the capital sticker and the small-letter sticker
   L.forEach(l => {
-    const got = done.has(l);
-    const cell = mk('button', 'cell' + (got ? ' got' : ''), (got ? critter(l) : '') + `<b class="L">${capHTML(l)}</b>`);
-    cell.type = 'button'; cell.setAttribute('aria-label', l);
-    cell.addEventListener('click', () => { if (got) { speak(INTRO(l)); anim(cell, 'hop'); } else { say(l); } });
-    g.append(cell);
+    const pair = mk('div', 'pair'), lo = l.toLowerCase();
+    [[l, done.has(l), () => speak(INTRO(l))], [lo, doneLc.has(lo), () => speak([`Big ${l}, small ${lo}!`])]].forEach(([ch, got, cheer]) => {
+      const cell = mk('button', 'cell' + (got ? ' got' : ''), (got ? critter(l) : '') + `<b class="L">${capHTML(ch)}</b>`);
+      cell.type = 'button'; cell.setAttribute('aria-label', ch);
+      cell.addEventListener('click', () => { if (got) { cheer(); anim(cell, 'hop'); } else { say(ch); } });
+      pair.append(cell);
+    });
+    g.append(pair);
   });
 }
 function openSettings() {
