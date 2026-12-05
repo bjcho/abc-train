@@ -90,7 +90,7 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .car .wheel::after{content:""; position:absolute; inset:16px; border-radius:50%; background:var(--e)}
 .car .w1{left:52px} .car .w2{right:52px}
 .car .hook{position:absolute; left:-14px; bottom:120px; width:44px; height:16px; border-radius:8px; background:#8A97B3}
-.car .body > span{font-size:138px; letter-spacing:4px}
+.car .body > span{font-size:150px}
 .car .star{position:absolute; bottom:228px; width:76px; height:76px; display:none}
 .car .star.s1{left:6px} .car .star.s2{right:6px}
 .car .star.on{display:block}
@@ -162,6 +162,10 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 #bookBtn{left:30px}
 #gearBtn{left:140px; width:80px; height:80px; top:34px; opacity:.7}
 #gearBtn svg{width:40px; height:40px}
+#caseSw{position:absolute; left:250px; top:22px; display:flex; gap:8px; padding:8px; border-radius:60px; background:var(--panel); box-shadow:0 7px 0 var(--line); z-index:40}
+#caseSw button{width:120px; height:92px; border-radius:46px; font-size:76px; line-height:1; color:var(--ink); opacity:.35; transition:transform .1s, background .15s, opacity .15s}
+#caseSw button.on{background:#FFC21A; color:#5A3A00; opacity:1; box-shadow:inset 0 -6px 0 #E09A00}
+#caseSw button:active{transform:scale(.92)}
 .apple{width:120px; height:125px; touch-action:none; cursor:pointer}
 .cookie{width:140px; height:140px; touch-action:none; z-index:3}
 .bubble{position:absolute; left:0; top:0; width:170px; height:170px; border-radius:50%; display:grid; place-items:center; font-size:96px; touch-action:none;
@@ -287,6 +291,7 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
     <button class="hbtn" id="musicBtn" type="button" aria-label="음악 켜기 끄기"></button>
     <button class="hbtn" id="bookBtn" type="button" aria-label="스티커북"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5V5.5"/><path d="M11.5 8.2l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#FFC21A" stroke="#E09A00" stroke-width="1"/></svg></button>
     <button class="hbtn" id="gearBtn" type="button" aria-label="음성 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div id="caseSw" class="L"><button type="button" data-k="uc" aria-label="대문자">A</button><button type="button" data-k="lc" aria-label="소문자">a</button></div>
     <button class="hbtn hidden" id="skipBtn" type="button" aria-label="다음 놀이로 넘기기">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13l8.5-6.5z"/><path d="M12 5.5v13l8.5-6.5z"/></svg>
     </button>
@@ -798,7 +803,7 @@ const badge = $('#badge'), dotsEl = $('#dots');
 function hud(mode) {
   const lesson = mode === 'lesson';
   ['#homeBtn', '#skipBtn', '#dots', '#badge'].forEach(s => $(s).classList.toggle('hidden', !lesson));
-  ['#bookBtn', '#gearBtn'].forEach(s => $(s).classList.toggle('hidden', lesson));
+  ['#bookBtn', '#gearBtn', '#caseSw'].forEach(s => $(s).classList.toggle('hidden', lesson));
 }
 function showBadge(on) { badge.classList.toggle('hide', !on); }
 badge.addEventListener('click', () => { if (cur) { say(cur.l); anim(badge, 'hop'); } });
@@ -809,8 +814,15 @@ $('#skipBtn').addEventListener('click', () => { if (cur) runStep(cur.step + 1); 
 let done = new Set(store('abc2-done') || []);          // capitals finished (format kept from v1)
 let doneLc = new Set(store('abc2-done-lc') || []);     // small letters finished
 const AZ = 'abcdefghijklmnopqrstuvwxyz'.split('');
-// which lessons the train cars start: 'lc' = small letters only (default), 'both' = capitals first, then take turns
-let lessonMode = store('abc2-mode') || 'lc';
+// which letters the train shows and its cars start: 'lc' = small letters (default), 'uc' = capitals; the A/a switch on the train screen picks it
+let lessonMode = store('abc2-mode') === 'uc' ? 'uc' : 'lc';
+function paintCaseSw() { document.querySelectorAll('#caseSw button').forEach(b => b.classList.toggle('on', b.dataset.k === lessonMode)); }
+document.querySelectorAll('#caseSw button').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.k; anim(b, 'hop');
+  say(k === 'lc' ? 'small a' : 'big A');
+  if (k === lessonMode) return;
+  lessonMode = k; store('abc2-mode', k); sfx.ding(); showTrain();
+}));
 const CHICK = `<g><circle cx="60" cy="64" r="42" fill="#FFD43B"/><path d="M55 24q1-15 11-13q-5 6-3 13z" fill="#FFC21A"/>
   <ellipse cx="45" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><ellipse cx="75" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><circle cx="42.5" cy="53" r="3.4" fill="#fff"/><circle cx="72.5" cy="53" r="3.4" fill="#fff"/><circle cx="48" cy="61" r="1.6" fill="#fff"/><circle cx="78" cy="61" r="1.6" fill="#fff"/>
   <ellipse cx="35" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/><ellipse cx="85" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/>
@@ -844,17 +856,18 @@ function showTrain(focus) {
   eng.addEventListener('click', () => { sfx.toot(); anim(eng, 'toot'); });
   tr.append(eng);
   // the next car: first capital not done yet; after all 26, first small letter not done yet
-  const nextL = (lessonMode === 'lc' ? null : L.find(l => !done.has(l))) || L.find(l => !doneLc.has(l.toLowerCase())) || 'A';
-  const lastKind = store('abc2-lastkind') || {};
+  paintCaseSw();
+  const lc = lessonMode === 'lc';
+  const nextL = L.find(l => lc ? !doneLc.has(l.toLowerCase()) : !done.has(l)) || 'A';
   L.forEach((l, i) => {
     const [c, e] = pal(l), lo = l.toLowerCase();
-    const car = mk('button', 'car' + (done.has(l) ? ' done' : '') + (l === nextL ? ' next' : ''));
+    const car = mk('button', 'car' + ((lc ? doneLc.has(lo) : done.has(l)) ? ' done' : '') + (l === nextL ? ' next' : ''));
     car.type = 'button'; car.setAttribute('aria-label', l);
     car.style.setProperty('--c', c); car.style.setProperty('--e', e); car.style.setProperty('--d', (i * -.37) + 's');
-    car.innerHTML = `<div class="ani">${critter(l)}</div><div class="hook"></div><div class="body L"><span>${l}${lo}</span></div><div class="wheel w1"></div><div class="wheel w2"></div>`
-      + `<div class="star s1${done.has(l) ? ' on' : ''}">${STAR}</div><div class="star s2${doneLc.has(lo) ? ' on' : done.has(l) ? ' empty' : ''}">${STAR}</div>`;
+    car.innerHTML = `<div class="ani">${critter(l)}</div><div class="hook"></div><div class="body L"><span>${lc ? lo : l}</span></div><div class="wheel w1"></div><div class="wheel w2"></div>`
+      + `<div class="star s1${done.has(l) ? ' on' : doneLc.has(lo) ? ' empty' : ''}">${STAR}</div><div class="star s2${doneLc.has(lo) ? ' on' : done.has(l) ? ' empty' : ''}">${STAR}</div>`;
     car.addEventListener('click', () => {
-      const kind = lessonMode === 'lc' ? 'lc' : ABC.nextLessonKind(l, done, doneLc, lastKind[l] || null);
+      const kind = lessonMode;
       say(kind === 'lc' ? lo : l); later(() => startLesson(l, kind), 450);
     });
     tr.append(car);
@@ -2093,12 +2106,6 @@ function openSettings() {
   show();
   const note = mk('p', 'pnote', canSpeak ? '아이에게 들려줄 영어 음성을 골라 주세요. 누르면 바로 들어볼 수 있어요.' : '이 화면에서는 음성 기능을 쓸 수 없어요. Chrome에서 링크를 열어 주세요.');
   body.append(note);
-  const modeRow = mk('div', 'rrow', '<span>수업</span>'); body.append(modeRow);
-  [['소문자만', 'lc'], ['대문자·소문자', 'both']].forEach(([t, v]) => {
-    const b = mk('button', 'vbtn' + (lessonMode === v ? ' on' : ''), t); b.type = 'button';
-    b.addEventListener('click', () => { lessonMode = v; store('abc2-mode', v); if (!cur) showTrain(); modeRow.querySelectorAll('.vbtn').forEach(x => x.classList.toggle('on', x === b)); });
-    modeRow.append(b);
-  });
   const fsRow = mk('div', 'rrow', '<span>전체 화면</span>'); body.append(fsRow);
   [['항상 켜기', true], ['끄기', false]].forEach(([t, v]) => {
     const b = mk('button', 'vbtn' + (autoFS === v ? ' on' : ''), t); b.type = 'button';
