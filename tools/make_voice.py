@@ -4,15 +4,20 @@ Reads NEW_PHRASES from lc.js, makes an mp3 for every phrase that audio/voice.jso
 does not have yet (numbered after the last clip, e.g. a201.mp3), adds them to
 voice.json and to the service worker's SHELL list, and bumps the SW VERSION.
 
-Needs: pip install piper-tts lameenc miniaudio
+Sound is finished with ffmpeg so it matches the old clips: silence trimmed,
+peaks softened (alimiter, so loud letters like P are not left quiet), two-pass loudnorm to -17 LUFS / -1.5 dBTP, 44.1 kHz mono mp3 at 64 kbps.
+
+Needs: pip install piper-tts
+       ffmpeg (winget install Gyan.FFmpeg)
        tools/.voices/en_US-amy-medium.onnx (+ .onnx.json) from
        https://huggingface.co/rhasspy/piper-voices (en/en_US/amy/medium)
 
-    python tools/make_voice.py            # make the missing clips
-    python tools/make_voice.py --dry-run  # only list what would be made
+    python tools/make_voice.py              # make the missing clips
+    python tools/make_voice.py --dry-run    # only list what would be made
     python tools/make_voice.py --only "small a"   # remake one phrase (keeps its file name)
+    python tools/make_voice.py --remake-new       # remake every NEW_PHRASES clip (keeps file names)
 """
-import argparse, array, json, math, re, sys, wave, io
+import argparse, glob, io, json, os, re, shutil, subprocess, sys, wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,18 +29,28 @@ NAMES = {'A': 'ay', 'B': 'bee', 'C': 'see', 'D': 'dee', 'E': 'ee', 'F': 'eff', '
          'J': 'jay', 'K': 'kay', 'L': 'ell', 'M': 'em', 'N': 'en', 'O': 'oh', 'P': 'pee', 'Q': 'cue', 'R': 'ar',
          'S': 'ess', 'T': 'tee', 'U': 'you', 'V': 'vee', 'W': 'double you', 'X': 'ex', 'Y': 'why', 'Z': 'zee'}
 
-TARGET_DBFS = -17.5   # matches the existing clips (measured: -17 to -18.5 dBFS RMS)
-PEAK = 0.98
-RATE = 44100          # existing clips are 44.1 kHz stereo ~64 kbps
+# measured on the old clips with ffmpeg loudnorm: about -17 LUFS, true peak about -1.5 dB
+LOUD = 'I=-17:TP=-1.5:LRA=11'
+LIMIT = 'alimiter=limit=0.5:level=false:attack=2:release=40'  # tame P/E pops so loudnorm can reach -17
+TRIM = ('silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,'
+        'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse')
+
+
+def ffmpeg():
+    exe = shutil.which('ffmpeg')
+    if not exe:  # winget puts it here; the PATH change needs a new shell
+        hits = glob.glob(os.path.expandvars(r'%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg*\ffmpeg-*\bin\ffmpeg.exe'))
+        exe = hits[0] if hits else None
+    if not exe:
+        sys.exit('ffmpeg not found: winget install Gyan.FFmpeg')
+    return exe
 
 
 def phrases_from_lc():
-    src = (ROOT / 'lc.js').read_text(encoding='utf-8')
-    az = 'abcdefghijklmnopqrstuvwxyz'
-    out = [f'small {c}' for c in az] + [f'big {c.upper()}' for c in az] + [f'Big {c.upper()}, small {c}!' for c in az]
-    tail = re.search(r"'Find the small one!'.*?\n", src)
-    out += re.findall(r"'([^']+)'", tail.group(0))
-    return out
+    """NEW_PHRASES exactly as lc.js defines them (asks node, so the list is never re-typed here)."""
+    out = subprocess.check_output(['node', '-e', "process.stdout.write(JSON.stringify(require('./lc.js').NEW_PHRASES))"],
+                                  cwd=ROOT, text=True, encoding='utf-8')
+    return json.loads(out)
 
 
 LETTER_PHRASE = re.compile(r"^(?:([A-Za-z])|(small|big) ([A-Za-z])|Big ([A-Z]), small ([a-z])!)$")
@@ -59,66 +74,43 @@ def synth(voice, text):
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as w:
         voice.synthesize_wav(text, w)
-    buf.seek(0)
-    with wave.open(buf, 'rb') as w:
-        sr, data = w.getframerate(), array.array('h', w.readframes(w.getnframes()))
-    return sr, [x / 32768 for x in data]
+    return buf.getvalue()
 
 
-def trim(s, thr=0.02, pad=0.03, sr=22050):
-    idx = [i for i, x in enumerate(s) if abs(x) > thr]
-    if not idx:
-        return s
-    p = int(pad * sr)
-    return s[max(0, idx[0] - p): idx[-1] + p]
-
-
-def resample(s, sr):
-    if sr == RATE:
-        return s
-    n = int(len(s) * RATE / sr)
-    out = []
-    for i in range(n):
-        t = i * sr / RATE
-        j = int(t); f = t - j
-        a = s[j]; b = s[j + 1] if j + 1 < len(s) else a
-        out.append(a + (b - a) * f)
-    return out
-
-
-def level(s):
-    rms = math.sqrt(sum(x * x for x in s) / len(s))
-    g = 10 ** (TARGET_DBFS / 20) / rms
-    pk = max(abs(x) for x in s) * g
-    if pk > PEAK:
-        g *= PEAK / pk
-    return [x * g for x in s]
-
-
-def to_mp3(s):
-    import lameenc
-    pcm = array.array('h')
-    for x in s:
-        v = int(max(-1, min(1, x)) * 32767)
-        pcm.append(v); pcm.append(v)  # stereo like the old clips
-    enc = lameenc.Encoder()
-    enc.set_bit_rate(64); enc.set_in_sample_rate(RATE); enc.set_channels(2); enc.set_quality(2)
-    return enc.encode(pcm.tobytes()) + enc.flush()
+def finish(ff, wav, out_path):
+    """Trim silence, two-pass loudnorm, write 44.1 kHz mono 64 kbps mp3."""
+    run = lambda args, data: subprocess.run([ff, '-hide_banner', '-nostats', '-y', '-f', 'wav', '-i', 'pipe:0', *args],
+                                            input=data, capture_output=True, check=True)
+    meas = run(['-af', f'{TRIM},{LIMIT},loudnorm={LOUD}:print_format=json', '-f', 'null', '-'], wav).stderr.decode('utf-8', 'replace')
+    j = json.loads(meas[meas.rindex('{'):meas.rindex('}') + 1])
+    if float(j['input_i']) < -70:
+        raise RuntimeError('the voice came out silent')
+    second = (f"{LIMIT},loudnorm={LOUD}:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
+              f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
+    run(['-af', f'{TRIM},{second},aresample=44100', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '64k', str(out_path)], wav)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--only')
+    ap.add_argument('--remake-new', action='store_true')
     a = ap.parse_args()
 
     vj = AUDIO / 'voice.json'
     voice_map = json.loads(vj.read_text(encoding='utf-8'))
-    want = [a.only] if a.only else [p for p in phrases_from_lc() if p not in voice_map]
+    phrases = phrases_from_lc()
+    if a.only:
+        if a.only not in phrases and a.only not in voice_map:
+            sys.exit(f'{a.only!r} is not in NEW_PHRASES or voice.json; add it to lc.js first')
+        want = [a.only]
+    elif a.remake_new:
+        want = phrases
+    else:
+        want = [p for p in phrases if p not in voice_map]
     if not want:
         print('nothing to make'); return
-    nums = [int(re.match(r'a(\d+)\.mp3', f).group(1)) for f in voice_map.values()]
-    nxt = max(nums) + 1
+    nxt = max(int(re.match(r'a(\d+)\.mp3', f).group(1)) for f in voice_map.values()) + 1
     plan = []
     for p in want:
         if p in voice_map:
@@ -130,12 +122,11 @@ def main():
     if a.dry_run:
         return
 
+    ff = ffmpeg()
     from piper import PiperVoice
     voice = PiperVoice.load(str(MODEL))
     for p, f in plan:
-        sr, s = synth(voice, spoken(p))
-        s = level(resample(trim(s, sr=sr), sr))
-        (AUDIO / f).write_bytes(to_mp3(s))
+        finish(ff, synth(voice, spoken(p)), AUDIO / f)
         voice_map[p] = f
     vj.write_text(json.dumps(dict(sorted(voice_map.items())), ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
