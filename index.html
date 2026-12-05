@@ -809,6 +809,8 @@ $('#skipBtn').addEventListener('click', () => { if (cur) runStep(cur.step + 1); 
 let done = new Set(store('abc2-done') || []);          // capitals finished (format kept from v1)
 let doneLc = new Set(store('abc2-done-lc') || []);     // small letters finished
 const AZ = 'abcdefghijklmnopqrstuvwxyz'.split('');
+// which lessons the train cars start: 'lc' = small letters only (default), 'both' = capitals first, then take turns
+let lessonMode = store('abc2-mode') || 'lc';
 const CHICK = `<g><circle cx="60" cy="64" r="42" fill="#FFD43B"/><path d="M55 24q1-15 11-13q-5 6-3 13z" fill="#FFC21A"/>
   <ellipse cx="45" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><ellipse cx="75" cy="57" rx="8" ry="9.5" fill="#3B2B45"/><circle cx="42.5" cy="53" r="3.4" fill="#fff"/><circle cx="72.5" cy="53" r="3.4" fill="#fff"/><circle cx="48" cy="61" r="1.6" fill="#fff"/><circle cx="78" cy="61" r="1.6" fill="#fff"/>
   <ellipse cx="35" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/><ellipse cx="85" cy="71" rx="7" ry="4.5" fill="#FF8FB1" opacity=".75"/>
@@ -842,7 +844,7 @@ function showTrain(focus) {
   eng.addEventListener('click', () => { sfx.toot(); anim(eng, 'toot'); });
   tr.append(eng);
   // the next car: first capital not done yet; after all 26, first small letter not done yet
-  const nextL = L.find(l => !done.has(l)) || L.find(l => !doneLc.has(l.toLowerCase())) || 'A';
+  const nextL = (lessonMode === 'lc' ? null : L.find(l => !done.has(l))) || L.find(l => !doneLc.has(l.toLowerCase())) || 'A';
   const lastKind = store('abc2-lastkind') || {};
   L.forEach((l, i) => {
     const [c, e] = pal(l), lo = l.toLowerCase();
@@ -852,7 +854,7 @@ function showTrain(focus) {
     car.innerHTML = `<div class="ani">${critter(l)}</div><div class="hook"></div><div class="body L"><span>${l}${lo}</span></div><div class="wheel w1"></div><div class="wheel w2"></div>`
       + `<div class="star s1${done.has(l) ? ' on' : ''}">${STAR}</div><div class="star s2${doneLc.has(lo) ? ' on' : done.has(l) ? ' empty' : ''}">${STAR}</div>`;
     car.addEventListener('click', () => {
-      const kind = ABC.nextLessonKind(l, done, doneLc, lastKind[l] || null);
+      const kind = lessonMode === 'lc' ? 'lc' : ABC.nextLessonKind(l, done, doneLc, lastKind[l] || null);
       say(kind === 'lc' ? lo : l); later(() => startLesson(l, kind), 450);
     });
     tr.append(car);
@@ -2091,6 +2093,12 @@ function openSettings() {
   show();
   const note = mk('p', 'pnote', canSpeak ? '아이에게 들려줄 영어 음성을 골라 주세요. 누르면 바로 들어볼 수 있어요.' : '이 화면에서는 음성 기능을 쓸 수 없어요. Chrome에서 링크를 열어 주세요.');
   body.append(note);
+  const modeRow = mk('div', 'rrow', '<span>수업</span>'); body.append(modeRow);
+  [['소문자만', 'lc'], ['대문자·소문자', 'both']].forEach(([t, v]) => {
+    const b = mk('button', 'vbtn' + (lessonMode === v ? ' on' : ''), t); b.type = 'button';
+    b.addEventListener('click', () => { lessonMode = v; store('abc2-mode', v); if (!cur) showTrain(); modeRow.querySelectorAll('.vbtn').forEach(x => x.classList.toggle('on', x === b)); });
+    modeRow.append(b);
+  });
   const fsRow = mk('div', 'rrow', '<span>전체 화면</span>'); body.append(fsRow);
   [['항상 켜기', true], ['끄기', false]].forEach(([t, v]) => {
     const b = mk('button', 'vbtn' + (autoFS === v ? ' on' : ''), t); b.type = 'button';
