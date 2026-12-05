@@ -175,8 +175,8 @@ button:focus-visible{outline:5px solid var(--ink); outline-offset:4px}
 .sheet{width:1420px; max-height:920px; overflow:auto; background:var(--panel); color:var(--ink); border-radius:40px; padding:28px 40px 36px; box-shadow:0 12px 0 var(--line); font-family:system-ui,"Noto Sans KR",sans-serif}
 .sheet-head{display:flex; align-items:center; justify-content:space-between; font-size:44px; font-weight:700; margin-bottom:20px}
 .close{width:84px; height:84px; border-radius:50%; background:var(--bg); font-size:44px; line-height:1}
-.grid{display:grid; grid-template-columns:repeat(6,auto); gap:16px 26px; justify-content:center}
-.pair{display:flex; gap:6px}
+.grid{display:grid; grid-template-columns:repeat(6,auto); gap:16px 18px; justify-content:center}
+.pair{display:flex; gap:12px}
 .cell{position:relative; width:100px; height:130px; border-radius:22px; background:var(--bg); display:grid; place-items:center}
 .cell b{font-size:56px; color:var(--line)}
 .cell.got svg{width:88px; height:112px}
@@ -636,7 +636,7 @@ function loadVoices() {
 if (canSpeak) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
 /* recorded voice clips (audio/voice.json maps each phrase to an mp3) */
 const clips = {}; let clipMap = null, clipsLoading = false, voiceSrcs = [];
-const clipKey = t => /^[a-z]$/.test(t) ? t.toUpperCase() : t;
+const clipKey = t => t;
 function loadClips() {
   if (clipsLoading || !ac()) return; clipsLoading = true;
   fetch('audio/voice.json?a1').then(r => r.json()).then(m => {
@@ -843,10 +843,9 @@ const GAME_FNS = { signature, puzzle, choose, find, music, trace, match: matchTr
 function startLesson(l, kind) {
   kind = kind || (l >= 'a' && l <= 'z' ? 'lc' : 'uc');
   l = kind === 'lc' ? l.toLowerCase() : l.toUpperCase();
-  const last3 = store('abc2-last3') || {}, lastKind = store('abc2-lastkind') || {};
+  const last3 = store('abc2-last3') || {};
   const games = ABC.pickLessonGames(l, last3[l] || null, Math.random, kind);
   last3[l] = games[2]; store('abc2-last3', last3);
-  lastKind[l.toUpperCase()] = kind; store('abc2-lastkind', lastKind);
   cur = { l, kind, step: 0, steps: [meet, ...games.map(g => GAME_FNS[g]), celebrate] };
   hud('lesson'); showBadge(false);
   badge.querySelector('span').textContent = l; badge.style.color = pal(l)[0];
@@ -863,6 +862,7 @@ function runStep(i) {
   steps[i](cur.l, () => later(() => runStep(i + 1), 300));
 }
 function finishLesson() {
+  const lastKind = store('abc2-lastkind') || {}; lastKind[cur.l.toUpperCase()] = cur.kind; store('abc2-lastkind', lastKind); // only finished lessons count for taking turns
   if (cur.kind === 'lc') { doneLc.add(cur.l); store('abc2-done-lc', [...doneLc]); }
   else { done.add(cur.l); store('abc2-done', [...done]); }
   const idx = L.indexOf(cur.l.toUpperCase());
@@ -1220,12 +1220,13 @@ function puzzle(l, next) {
     scene.querySelectorAll('.ppiece,.pfull').forEach(e => e.remove());
     const n = pieces.length, cols = shuffle(PAL), order = shuffle(pieces.map((_, i) => i)), pad = 10;
     let placed = 0;
-    const spots = pieces.map(pc => ({ x: X0 + (pc.b.x - pad + 8) * k, y: Y0 + (pc.b.y - pad + 8) * k, key: pc.key, taken: false }));
+    const padX = pc => Math.max(pad, (150 / k - pc.b.width) / 2), padY = pc => Math.max(pad, (150 / k - pc.b.height) / 2); // pieces are at least 150px to grab
+    const spots = pieces.map(pc => ({ x: X0 + (pc.b.x - padX(pc) + 8) * k, y: Y0 + (pc.b.y - padY(pc) + 8) * k, key: pc.key, taken: false }));
     pieces.forEach((pc, i) => {
-      const b = pc.b, vw = b.width + pad * 2, vh = b.height + pad * 2, pw = vw * k, ph = vh * k;
-      const el = mk('div', 'abs ppiece popin', `<svg viewBox="${b.x - pad} ${b.y - pad} ${vw} ${vh}" width="100%" height="100%"><path d="${pc.d}" fill="none" stroke="${cols[i][0]}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+      const b = pc.b, px = padX(pc), py = padY(pc), vw = b.width + px * 2, vh = b.height + py * 2, pw = vw * k, ph = vh * k;
+      const el = mk('div', 'abs ppiece popin', `<svg viewBox="${b.x - px} ${b.y - py} ${vw} ${vh}" width="100%" height="100%"><path d="${pc.d}" fill="none" stroke="${cols[i][0]}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
       el.style.width = pw + 'px'; el.style.height = ph + 'px';
-      const tx = X0 + (b.x - pad + 8) * k, ty = Y0 + (b.y - pad + 8) * k;
+      const tx = X0 + (b.x - px + 8) * k, ty = Y0 + (b.y - py + 8) * k;
       el.dataset.tx = tx; el.dataset.ty = ty;
       const slot = order.indexOf(i);
       const cx = 800 + (slot + .5) * 760 / n, cy = 560 + (slot % 2 ? 120 : -100) * (n > 2 ? 1 : .4);
@@ -1947,7 +1948,7 @@ function matchTrain(l, next) {
         if (x !== l) { later(() => anim(node, 'shake'), 340); sfx.boop(); say(x); return false; }
         won = true; node.dataset.lock = '1'; at(node, SLOT.x, SLOT.y); node.classList.add('right');
         sfx.ding(); sparks(SLOT.x + 160, SLOT.y + 165, 16); speak(['They match!']);
-        cards.forEach(o => { if (o !== node) { o.style.transition = 'opacity .3s'; o.style.opacity = 0; } });
+        cards.forEach(o => { if (o !== node) { o.dataset.lock = '1'; o.style.transition = 'opacity .3s'; o.style.opacity = 0; } });
         later(() => {
           sfx.toot();
           [tr, node].forEach(n => { n.style.transition = 'transform 1.5s cubic-bezier(.5,0,.8,.6)'; n.style.transform = 'translateX(1800px)'; });
@@ -1970,8 +1971,8 @@ function choose(l, next) {
   let round = 0;
   function play() {
     scene.querySelectorAll('.ccard').forEach(c => c.remove());
-    const conf = shuffle(CONF[l] || L.filter(x => x !== l)).slice(0, 2);
-    const opts = cur && cur.kind === 'lc' ? ABC.buildChoices(l, ABC.CONF_LC[l] || [], AZ, {}, Math.random) : shuffle([l, ...conf]), cols = shuffle(PAL);
+    const opts = cur && cur.kind === 'lc' ? ABC.buildChoices(l, ABC.CONF_LC[l] || [], AZ, {}, Math.random)
+      : shuffle([l, ...shuffle(CONF[l] || L.filter(x => x !== l)).slice(0, 2)]), cols = shuffle(PAL);
     let lock = false;
     opts.forEach((x, k) => {
       const c = mk('button', 'abs ccard popin L', capHTML(x)); c.type = 'button'; c.setAttribute('aria-label', x);
@@ -2092,7 +2093,7 @@ function strokeSheet() {
     const g = mk('div', 'abs'); g.style.cssText += 'width:112px;height:0;border-top:2px solid #F59E0B'; at(g, x, y + 112 * 98 / 116); scene.append(g);
   });
 }
-window.__abc = { strokeSheet, startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
+window.__abc = { strokeSheet, startLesson, runStep: i => runStep(i), showTrain, play: (g, l) => { startLesson(g === 'match' ? l.toLowerCase() : l); cur.steps = [meet, GAME_FNS[g], celebrate]; runStep(1); } };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (/[?&]strokes(&|$)/.test(location.search)) strokeSheet(); else showTrain();
 })();

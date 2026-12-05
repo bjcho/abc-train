@@ -79,8 +79,11 @@ def synth(voice, text):
 
 def finish(ff, wav, out_path):
     """Trim silence, two-pass loudnorm, write 44.1 kHz mono 64 kbps mp3."""
-    run = lambda args, data: subprocess.run([ff, '-hide_banner', '-nostats', '-y', '-f', 'wav', '-i', 'pipe:0', *args],
-                                            input=data, capture_output=True, check=True)
+    def run(args, data):
+        r = subprocess.run([ff, '-hide_banner', '-nostats', '-y', '-f', 'wav', '-i', 'pipe:0', *args], input=data, capture_output=True)
+        if r.returncode:
+            sys.exit(f'ffmpeg failed for {out_path.name}:' + chr(10) + r.stderr.decode('utf-8', 'replace')[-1500:])
+        return r
     meas = run(['-af', f'{TRIM},{LIMIT},loudnorm={LOUD}:print_format=json', '-f', 'null', '-'], wav).stderr.decode('utf-8', 'replace')
     j = json.loads(meas[meas.rindex('{'):meas.rindex('}') + 1])
     if float(j['input_i']) < -70:
@@ -101,8 +104,8 @@ def main():
     voice_map = json.loads(vj.read_text(encoding='utf-8'))
     phrases = phrases_from_lc()
     if a.only:
-        if a.only not in phrases and a.only not in voice_map:
-            sys.exit(f'{a.only!r} is not in NEW_PHRASES or voice.json; add it to lc.js first')
+        if a.only not in phrases:  # the old clips (a000-a200) are a different voice; never overwrite them
+            sys.exit(f'{a.only!r} is not in NEW_PHRASES; add it to lc.js first')
         want = [a.only]
     elif a.remake_new:
         want = phrases
