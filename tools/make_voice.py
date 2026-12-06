@@ -25,7 +25,8 @@ AUDIO = ROOT / 'audio'
 MODEL = ROOT / 'tools' / '.voices' / 'en_US-amy-medium.onnx'
 
 # Letter names spelled the way the voice should say them ("a" alone would come out as "uh").
-NAMES = {'A': 'ay', 'B': 'bee', 'C': 'see', 'D': 'dee', 'E': 'ee', 'F': 'eff', 'G': 'jee', 'H': 'aitch', 'I': 'eye',
+# Checked with voice.phonemize(): "ay" comes out as "eye" and "eff" as "E-F-F", so A and F use "A" and "ef".
+NAMES = {'A': 'A', 'B': 'bee', 'C': 'see', 'D': 'dee', 'E': 'ee', 'F': 'ef', 'G': 'jee', 'H': 'aitch', 'I': 'eye',
          'J': 'jay', 'K': 'kay', 'L': 'ell', 'M': 'em', 'N': 'en', 'O': 'oh', 'P': 'pee', 'Q': 'cue', 'R': 'ar',
          'S': 'ess', 'T': 'tee', 'U': 'you', 'V': 'vee', 'W': 'double you', 'X': 'ex', 'Y': 'why', 'Z': 'zee'}
 
