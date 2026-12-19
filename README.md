@@ -39,3 +39,8 @@
    - `--remake-new`를 붙이면 `NEW_PHRASES` 녹음을 모두 같은 파일 이름으로 다시 만들어요.
 
 업데이트할 때는 `index.html`, `sw.js`와 함께 `logic.js`, `lc.js`, 새 녹음 파일도 같이 올려야 해요.
+
+## 배경음악
+
+`audio/bgm.mp3`를 반복 재생해요. 원곡은 "Happy Happy Kid"(nastelbom)이고, ffmpeg로 소리 크기를 -16 LUFS로 맞추고 끝의 무음을 잘라 96kbps로 줄였어요.
+음악 놀이를 하는 동안에는 소리가 작아졌다가, 놀이가 끝나면 다시 커져요. 다른 곡으로 바꾸려면 같은 이름으로 덮어쓰고 `sw.js`의 `VERSION`을 올리면 돼요.

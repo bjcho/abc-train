@@ -31,7 +31,7 @@ test('every NEW_PHRASES entry has a clip', () => {
 test('voice tool spells single letters only in letter phrases', () => {
   const { execFileSync } = require('node:child_process');
   const code = "import sys,json; sys.path.insert(0,'tools'); import make_voice as m; print(json.dumps([m.spoken(s) for s in json.loads(sys.argv[1])]))";
-  const ins = ['small a', 'big A', 'Big B, small b!', 'A', "Let's write", 'You got a sticker!', 'A big rainbow!', 'Which one is small'];
+  const ins = ['small f', 'big U', 'Big B, small b!', 'W', "Let's write", 'You got a sticker!', 'A big rainbow!', 'Which one is small'];
   const out = JSON.parse(execFileSync('python', ['-c', code, JSON.stringify(ins)], { cwd: root, encoding: 'utf8' }));
-  assert.deepStrictEqual(out, ['small ay', 'big ay', 'Big bee, small bee!', 'ay', "Let's write", 'You got a sticker!', 'A big rainbow!', 'Which one is small']);
+  assert.deepStrictEqual(out, ['small ef', 'big yoo', 'Big bee, small bee!', 'double yoo', "Let's write", 'You got a sticker!', 'A big rainbow!', 'Which one is small']);
 });
